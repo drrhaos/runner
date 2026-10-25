@@ -22,7 +22,7 @@ class HrvCard(
     private val quality: TextView,
     private val chartButton: MaterialButton,
     private val chart: LineChart,
-    private val drawChart: (LineChart, List<Pair<Float, Float>>) -> Unit
+    private val drawChart: (LineChart, List<HrvDisplay.Alpha1Point>) -> Unit
 ) {
 
     private val context = card.context
@@ -61,6 +61,14 @@ class HrvCard(
                 MaterialColors.getColor(quality, androidx.appcompat.R.attr.colorError)
             }
         )
+        // Unreliable estimates are shown greyed, under the line that says why
+        val valueColor = MaterialColors.getColor(
+            threshold,
+            if (display.reliable) com.google.android.material.R.attr.colorOnSurface
+            else com.google.android.material.R.attr.colorOnSurfaceVariant
+        )
+        threshold.setTextColor(valueColor)
+        rmssd.setTextColor(valueColor)
         chartButton.visibility = if (display.alpha1.size >= 2) View.VISIBLE else View.GONE
         setChartOpen(false)
         card.visibility = View.VISIBLE

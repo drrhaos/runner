@@ -6,7 +6,7 @@ import com.runner.academy.util.TrackPauses
 import kotlin.math.abs
 
 /** One RR interval of a track: when it ended (epoch ms), how long it was, whether it looks wrong. */
-data class RrBeat(val endMs: Long, val ms: Int, val artifact: Boolean = false)
+data class RrBeat(val endMs: Long, val intervalMs: Int, val artifact: Boolean = false)
 
 /** The timed beats of a track ([TrackPoint.rr]), as the HRV analysis reads them. */
 object RrBeats {
@@ -33,13 +33,14 @@ object RrBeats {
                 if (TrackPauses.overlapMs(pauses, end - 1, end) == 0L) timed += RrBeat(end, ms)
             }
         }
-        return markArtifacts(timed)
+        // A point that came late may lay its beats over the previous point's: time order first
+        return markArtifacts(timed.sortedBy { it.endMs })
     }
 
     private fun markArtifacts(beats: List<RrBeat>): List<RrBeat> = beats.mapIndexed { i, beat ->
         val from = (i - MEDIAN_HALF_WINDOW).coerceAtLeast(0)
         val to = (i + MEDIAN_HALF_WINDOW).coerceAtMost(beats.lastIndex)
-        val median = beats.subList(from, to + 1).map { it.ms }.sorted().let { it[it.size / 2] }
-        beat.copy(artifact = abs(beat.ms - median) > ARTIFACT_DEVIATION * median)
+        val median = beats.subList(from, to + 1).map { it.intervalMs }.sorted().let { it[it.size / 2] }
+        beat.copy(artifact = abs(beat.intervalMs - median) > ARTIFACT_DEVIATION * median)
     }
 }

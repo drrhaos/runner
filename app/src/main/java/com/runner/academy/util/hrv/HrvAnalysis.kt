@@ -2,6 +2,7 @@ package com.runner.academy.util.hrv
 
 import com.runner.academy.data.PauseInterval
 import com.runner.academy.data.TrackPoint
+import com.runner.academy.util.SpeedPaceCalculator
 import com.runner.academy.util.TrackGeometry
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -52,7 +53,10 @@ data class HrvAnalysis(
 
         /** Null without RR intervals, or with too few for any metric. */
         fun of(points: List<TrackPoint>, pauses: List<PauseInterval>?): HrvAnalysis? {
-            val beats = RrBeats.of(points, pauses)
+            if (points.isEmpty()) return null
+            // Beats before the first fix (waiting for GPS) are no running
+            val start = points.first().timestamp
+            val beats = RrBeats.of(points, pauses).filter { it.endMs >= start }
             if (beats.size < Dfa.MIN_BEATS) return null
             val rmssd = rmssd(beats)
             val windows = alpha1Windows(beats, points)
@@ -65,7 +69,7 @@ data class HrvAnalysis(
             )
         }
 
-        private fun isGap(previous: RrBeat, beat: RrBeat): Boolean = beat.endMs - previous.endMs > beat.ms + GAP_MS
+        private fun isGap(previous: RrBeat, beat: RrBeat): Boolean = beat.endMs - previous.endMs > beat.intervalMs + GAP_MS
 
         /** Root mean square of successive differences of neighbouring clean beats, from the start. */
         private fun rmssd(beats: List<RrBeat>): Double? {
@@ -76,9 +80,9 @@ data class HrvAnalysis(
                 if (spanMs >= RMSSD_SPAN_MS) break
                 val previous = beats[i - 1]
                 val beat = beats[i]
-                spanMs += beat.ms
+                spanMs += beat.intervalMs
                 if (previous.artifact || beat.artifact || isGap(previous, beat)) continue
-                val diff = (beat.ms - previous.ms).toDouble()
+                val diff = (beat.intervalMs - previous.intervalMs).toDouble()
                 squares += diff * diff
                 pairs++
             }
@@ -112,30 +116,33 @@ data class HrvAnalysis(
             if ((1 until beats.size).any { isGap(beats[it - 1], beats[it]) }) return null
             val clean = beats.filterNot { it.artifact }
             if (beats.size - clean.size > MAX_ARTIFACT_SHARE * beats.size) return null
-            val rr = clean.map { it.ms.toDouble() }
+            val rr = clean.map { it.intervalMs.toDouble() }
             val alpha1 = Dfa.alpha1(rr) ?: return null
             val meters = distance.at(to) - distance.at(from)
             return Alpha1Window(
                 timeMs = (from + to) / 2,
                 alpha1 = alpha1,
                 bpm = (60_000.0 / rr.average()).roundToInt(),
-                paceMinPerKm = if (meters < MIN_WINDOW_METERS) null else ((to - from) / 60_000.0 / (meters / 1000.0)).toFloat()
+                paceMinPerKm = if (meters < MIN_WINDOW_METERS) null else SpeedPaceCalculator.segmentPace((to - from) / 1000.0, meters)
             )
         }
 
-        /** Between the last window at or above [THRESHOLD_ALPHA1] and the first one below it after it. */
+        /**
+         * Between a window at or above [THRESHOLD_ALPHA1] and the next one, [STEP_MS] later, below
+         * it; the first such pair. Windows left out between two (a break, artifacts) are no pair.
+         */
         private fun threshold(windows: List<Alpha1Window>): Threshold? {
             for (i in 1 until windows.size) {
                 val above = windows[i - 1]
                 val below = windows[i]
+                if (below.timeMs - above.timeMs > STEP_MS) continue
                 if (above.alpha1 < THRESHOLD_ALPHA1 || below.alpha1 >= THRESHOLD_ALPHA1) continue
                 val f = (above.alpha1 - THRESHOLD_ALPHA1) / (above.alpha1 - below.alpha1)
-                val pace = if (above.paceMinPerKm != null && below.paceMinPerKm != null) {
-                    (above.paceMinPerKm + f * (below.paceMinPerKm - above.paceMinPerKm)).toFloat()
-                } else {
-                    null
+                fun lerp(a: Double, b: Double) = a + f * (b - a)
+                val pace = above.paceMinPerKm?.let { a ->
+                    below.paceMinPerKm?.let { b -> lerp(a.toDouble(), b.toDouble()).toFloat() }
                 }
-                return Threshold((above.bpm + f * (below.bpm - above.bpm)).roundToInt(), pace)
+                return Threshold(lerp(above.bpm.toDouble(), below.bpm.toDouble()).roundToInt(), pace)
             }
             return null
         }
@@ -145,8 +152,8 @@ data class HrvAnalysis(
     private class CumulativeDistance(private val points: List<TrackPoint>) {
         private val meters = DoubleArray(points.size).also { m ->
             for (i in 1 until points.size) {
-                m[i] = m[i - 1] + TrackGeometry.stepDistanceMeters(points[i - 1], points[i]).toDouble()
-                    .takeIf { it.isFinite() && it > 0.0 }.let { it ?: 0.0 }
+                val step = TrackGeometry.stepDistanceMeters(points[i - 1], points[i]).toDouble()
+                m[i] = m[i - 1] + (step.takeIf { it.isFinite() && it > 0.0 } ?: 0.0)
             }
         }
 

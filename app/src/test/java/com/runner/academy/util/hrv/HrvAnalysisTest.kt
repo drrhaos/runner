@@ -51,7 +51,7 @@ class HrvAnalysisTest {
         val beats = RrBeats.of(points, null)
 
         assertEquals(listOf(start - 600, start, start + 1_000), beats.map { it.endMs })
-        assertEquals(listOf(500, 600, 1000), beats.map { it.ms })
+        assertEquals(listOf(500, 600, 1000), beats.map { it.intervalMs })
     }
 
     @Test

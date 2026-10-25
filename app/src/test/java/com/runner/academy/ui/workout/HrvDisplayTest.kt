@@ -25,7 +25,7 @@ class HrvDisplayTest {
         assertEquals(42, display.rmssdMs)
         assertEquals(6, display.artifactPercent)
         assertEquals(false, display.reliable)
-        assertEquals(listOf(1.5f to 1.04f), display.alpha1)
+        assertEquals(listOf(HrvDisplay.Alpha1Point(1.5f, 1.04f)), display.alpha1)
         assertEquals(149, display.threshold!!.bpm)
     }
 }

@@ -360,14 +360,14 @@ class ChartRenderer(
      * The α1 line of the HRV card over minutes from the start ([HrvDisplay.Value.alpha1]), with
      * the dashed 0.75 of the threshold; only looked at, no tap values (they belong to the track charts).
      */
-    fun drawAlpha1(chart: LineChart, alpha1: List<Pair<Float, Float>>) {
+    fun drawAlpha1(chart: LineChart, alpha1: List<HrvDisplay.Alpha1Point>) {
         configureInteraction(chart, legend = false)
         chart.setTouchEnabled(false)
         val axisTextColor = color(R.color.chart_axis_text)
         val gridColor = color(R.color.chart_grid)
         val seriesColor = color(R.color.chart_series_heart_rate)
         chart.data = LineData(
-            LineDataSet(alpha1.map { (minutes, value) -> Entry(minutes, value) }, "α1").apply {
+            LineDataSet(alpha1.map { Entry(it.minutes, it.alpha1) }, null).apply {
                 color = seriesColor
                 lineWidth = 2f
                 setDrawCircles(alpha1.size == 1)
@@ -384,7 +384,10 @@ class ChartRenderer(
         chart.axisLeft.resetAxisMinimum()
         chart.axisLeft.removeAllLimitLines()
         chart.axisLeft.addLimitLine(
-            LimitLine(HrvAnalysis.THRESHOLD_ALPHA1.toFloat(), "0.75").apply {
+            LimitLine(
+                HrvAnalysis.THRESHOLD_ALPHA1.toFloat(),
+                String.format(Locale.getDefault(), "%.2f", HrvAnalysis.THRESHOLD_ALPHA1)
+            ).apply {
                 lineColor = seriesColor
                 lineWidth = 1f
                 enableDashedLine(10f, 10f, 0f)

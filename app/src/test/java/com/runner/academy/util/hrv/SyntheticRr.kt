@@ -1,6 +1,8 @@
 package com.runner.academy.util.hrv
 
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -44,6 +46,6 @@ object SyntheticRr {
         // Box–Muller
         val u = 1.0 - random.nextDouble()
         val v = random.nextDouble()
-        return sqrt(-2.0 * kotlin.math.ln(u)) * kotlin.math.cos(2 * PI * v)
+        return sqrt(-2.0 * ln(u)) * cos(2 * PI * v)
     }
 }
