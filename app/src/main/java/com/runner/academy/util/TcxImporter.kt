@@ -126,6 +126,7 @@ object TcxImporter {
         var timeMs: Long? = null
         var speed: Float? = null
         var heartRate: Int? = null
+        var cadence: Float? = null
 
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -146,6 +147,7 @@ object TcxImporter {
                             timeMs = null
                             speed = null
                             heartRate = null
+                            cadence = null
                         }
                     }
                 }
@@ -163,6 +165,8 @@ object TcxImporter {
                                 "AltitudeMeters" -> ele = text.toDoubleOrNull()
                                 // Activity extension TPX/Speed, metres per second
                                 "Speed" -> speed = text.toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f }
+                                // TPX/RunCadence counts one foot
+                                "RunCadence" -> cadence = TrackCadence.ofStrides(text.toDoubleOrNull())
                                 "Value" -> if (parent == "HeartRateBpm") {
                                     heartRate = HeartRates.valid(text.toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToInt())
                                 }
@@ -226,6 +230,7 @@ object TcxImporter {
                                         altitude = ele,
                                         afterGap = false,
                                         source = LocationSource.GPS.name,
+                                        cadence = cadence,
                                         heartRate = heartRate
                                     )
                                 )

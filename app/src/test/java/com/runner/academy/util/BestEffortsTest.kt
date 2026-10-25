@@ -116,10 +116,15 @@ class BestEffortsTest {
         assertEquals(1_500_000.0, five.elapsedMs.toDouble(), 1_000.0)
     }
 
-    /** [runM] at 3 m/s, a bridge of [bridgeM] by steps in [bridgeSec], [runM] at 3 m/s. */
-    private fun bridged(runM: Double, bridgeM: Double, bridgeSec: Double): List<TrackPoint> =
+    /** [runM] at 3 m/s, a bridge of [bridgeM] by [source] in [bridgeSec], [runM] at 3 m/s. */
+    private fun bridged(
+        runM: Double,
+        bridgeM: Double,
+        bridgeSec: Double,
+        source: LocationSource = LocationSource.PEDOMETER
+    ): List<TrackPoint> =
         joined(run(Leg(runM, 3.0)), bridgeM, bridgeSec, run(Leg(runM, 3.0))) {
-            it.copy(afterGap = true, bridgeMeters = bridgeM.toFloat(), source = LocationSource.PEDOMETER.name)
+            it.copy(afterGap = true, bridgeMeters = bridgeM.toFloat(), source = source.name)
         }
 
     @Test
@@ -128,6 +133,13 @@ class BestEffortsTest {
 
         assertEquals(1_000_000.0 / 3, one.elapsedMs.toDouble(), 1_000.0)
         assertEquals(0.05f, one.stepsShare, 0.001f)
+    }
+
+    @Test
+    fun `3 a bridge by the foot pod counts like one by steps`() {
+        val points = bridged(runM = 600.0, bridgeM = 50.0, bridgeSec = 50.0 / 3, source = LocationSource.FOOT_POD)
+
+        assertEquals(0.05f, effort(points, RecordDistance.KM_1)!!.stepsShare, 0.001f)
     }
 
     @Test

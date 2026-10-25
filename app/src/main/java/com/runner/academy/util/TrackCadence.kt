@@ -25,8 +25,46 @@ object TrackCadence {
      * stretches without steps (no sensor, a revoked permission) count in neither sum.
      * Null: no such pairs, under a minute of their moving time, or no step counted at all
      * (a silent sensor is no data, not a cadence of zero).
+     *
+     * A track without any step counter (an imported file, a foot pod alone) averages the
+     * [TrackPoint.cadence] of its points instead ([pointAverage]).
      */
-    fun average(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
+    fun average(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? =
+        if (points.any { it.steps != null }) stepAverage(points, pauses) else pointAverage(points, pauses)
+
+    /**
+     * Steps per minute of a file's running cadence, which counts the strides of one foot (GPX
+     * `cad`, TCX `RunCadence`); null for none, zero or junk.
+     */
+    fun ofStrides(strides: Double?): Float? =
+        strides?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * 2).toFloat() }
+
+    /** Whether the track has cadence data at all: a step counter or per-point cadences. */
+    fun hasData(points: List<TrackPoint>): Boolean = points.any { it.steps != null || it.cadence != null }
+
+    /**
+     * The cadence of each pair's later point over the pair's moving time (its time minus its
+     * overlap with [pauses]); pairs where either point has none are skipped. Null under a
+     * minute of such time.
+     */
+    private fun pointAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
+        var weighted = 0.0
+        var movingMs = 0L
+        for (i in 1 until points.size) {
+            val p = points[i - 1]
+            val q = points[i]
+            if (p.cadence == null) continue
+            val cadence = q.cadence?.takeIf { it.isFinite() && it > 0f } ?: continue
+            val spanMs = q.timestamp - p.timestamp
+            val pairMovingMs = (spanMs - TrackPauses.overlapMs(pauses, p.timestamp, q.timestamp)).coerceAtLeast(0L)
+            weighted += cadence.toDouble() * pairMovingMs
+            movingMs += pairMovingMs
+        }
+        if (movingMs < MIN_MOVING_MS) return null
+        return (weighted / movingMs).toFloat()
+    }
+
+    private fun stepAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
         val manualPauses = pauses?.filter { it.kind == PauseKind.MANUAL }
         var steps = 0.0
         var movingMs = 0L

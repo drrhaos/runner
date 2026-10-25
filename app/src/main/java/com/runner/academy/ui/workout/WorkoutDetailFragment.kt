@@ -26,6 +26,7 @@ import com.runner.academy.ui.records.ExcludeFromRecordsRow
 import com.runner.academy.ui.records.RecordCardText
 import com.runner.academy.ui.records.SavedRunCongratulation
 import com.runner.academy.util.DisplayTrack
+import com.runner.academy.util.TrackCadence
 import com.runner.academy.util.ErrorHandler
 import com.runner.academy.util.HrMax
 import com.runner.academy.util.TrackHeartRate
@@ -408,7 +409,7 @@ class WorkoutDetailFragment : Fragment() {
                         val hrMax = hrMax
                         val scan = withContext(Dispatchers.Default) {
                             TrackScan(
-                                hasSteps = cleanedTrackData.points.any { it.steps != null },
+                                hasSteps = TrackCadence.hasData(cleanedTrackData.points),
                                 hasHeartRate = cleanedTrackData.points.any { it.heartRate != null },
                                 // GPS, file or barometer altitudes: a barometric track may have no GPS ones
                                 hasAltitude = ElevationSource.of(cleanedTrackData) != ElevationSource.NONE,

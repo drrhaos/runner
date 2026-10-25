@@ -149,6 +149,45 @@ class GpxExporterTest {
     }
 
     @Test
+    fun `the cadence goes out as strides of one foot and comes back as steps`() {
+        val points = listOf(172f, null, 168.6f, 180f).mapIndexed { i, cadence ->
+            TrackPoint(
+                55.75, 37.60 + i * 0.0001, 1_800_000_000_000L + i * 1_000L, 5f, 3f, 150.0,
+                heartRate = if (i == 3) null else 150, cadence = cadence
+            )
+        }
+
+        val gpx = GpxExporter.exportWorkoutToGpx(workoutOf(points), trackOf(points), context)
+        val imported = TrackDataJson.parse(GpxImporter.parseGpx(gpx).trackData)!!
+
+        val cads = Regex("<gpxtpx:cad>([^<]*)</gpxtpx:cad>").findAll(gpx).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("86", "84", "90"), cads)
+        // The schema's order: hr before cad, in one extension
+        assertTrue(gpx.contains("<gpxtpx:hr>150</gpxtpx:hr>\n            <gpxtpx:cad>86</gpxtpx:cad>"))
+        assertTrue(gpx.contains("<gpxtpx:TrackPointExtension>\n            <gpxtpx:cad>90</gpxtpx:cad>"))
+        assertEquals(listOf(172f, null, 168f, 180f), imported.points.map { it.cadence })
+    }
+
+    @Test
+    fun `an ns3 cadence is read as steps`() {
+        val imported = TrackDataJson.parse(GpxImporter.parseGpx(gpxWith("141", "142")).trackData)!!
+
+        assertEquals(listOf(170f, 170f), imported.points.map { it.cadence })
+    }
+
+    @Test
+    fun `an imported file with cadence gets its average derived`() {
+        val points = (0..120).map { sec ->
+            TrackPoint(55.75, 37.60 + sec * 0.00004, 1_800_000_000_000L + sec * 1_000L, 5f, 3f, 150.0, cadence = 172f)
+        }
+        val imported = GpxImporter.parseGpx(GpxExporter.exportWorkoutToGpx(workoutOf(points), trackOf(points), context))
+
+        val derived = WorkoutDerivation.derive(DerivationInput(imported.trackData, imported.type, imported.duration))
+
+        assertEquals(172f, derived.avgCadence!!, 0.5f)
+    }
+
+    @Test
     fun `a barometric track exports the barometer's altitudes on the GPS scale, not the GPS ones`() {
         // GPS altitude 190 m with a false 90 m dip; the barometer reads 40..49 m (off by the weather)
         val gps = listOf(190.0, 190.0, 190.0, 100.0, 100.0, 190.0, 190.0, 190.0, 190.0, 190.0)

@@ -122,6 +122,45 @@ class TrackDataJsonTest {
     }
 
     @Test
+    fun `step length, sensor speed and RR intervals survive a round trip`() {
+        val points = listOf(
+            TrackPoint(55.0, 37.0, 1L, 5f, 3f, 150.0, stepM = 1.12f, podMps = 3.4f, rr = listOf(412, 405)),
+            TrackPoint(55.01, 37.0, 2L, 5f, 3f, 150.0, source = LocationSource.FOOT_POD.name)
+        )
+
+        val json = TrackDataJson.toJson(track(points))
+        val parsed = TrackDataJson.parse(json)!!
+
+        assertTrue(json.contains("\"step_m\":1.12"))
+        assertTrue(json.contains("\"pod_mps\":3.4"))
+        assertTrue(json.contains("\"rr\":[412,405]"))
+        assertFalse(json.contains("\"rr\":null"))
+        assertEquals(points, parsed.points)
+    }
+
+    @Test
+    fun `an old track without the sensor fields reads as null`() {
+        val json = """{"points":[{"latitude":55.0,"longitude":37.0,"timestamp":1}],
+            "total_distance":0,"total_duration":0,"avg_speed":0,"max_speed":0,"start_time":0}"""
+
+        val point = TrackDataJson.parse(json)!!.points.single()
+
+        assertNull(point.stepM)
+        assertNull(point.podMps)
+        assertNull(point.rr)
+    }
+
+    @Test
+    fun `junk in a stored RR list is dropped, an empty list reads as none`() {
+        val json = """{"points":[{"latitude":55.0,"longitude":37.0,"timestamp":1,"rr":[410,"x",null,{}, 398]},
+            {"latitude":55.0,"longitude":37.0,"timestamp":2,"rr":[]},
+            {"latitude":55.0,"longitude":37.0,"timestamp":3,"rr":"410"}],
+            "total_distance":0,"total_duration":0,"avg_speed":0,"max_speed":0,"start_time":0}"""
+
+        assertEquals(listOf(listOf(410, 398), null, null), TrackDataJson.parse(json)!!.points.map { it.rr })
+    }
+
+    @Test
     fun `old tracks without the release 3 fields read as null`() {
         val json = """{"points":[{"latitude":55.0,"longitude":37.0,"timestamp":1}],
             "total_distance":0,"total_duration":0,"avg_speed":0,"max_speed":0,"start_time":0}"""

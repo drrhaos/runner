@@ -5,6 +5,8 @@ enum class LocationSource {
     GPS,
     NETWORK,
     PEDOMETER,
+    /** A bridge whose distance came from the foot pod's speed. */
+    FOOT_POD,
     NONE,
     MANUAL
 }

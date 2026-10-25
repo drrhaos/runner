@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
+import kotlin.math.roundToInt
 
 /**
  * Утилита для экспорта тренировок в GPX формат
@@ -19,6 +20,9 @@ import java.util.*
 object GpxExporter {
     
     private const val GPX_VERSION = "1.1"
+
+    /** The largest cad TrackPointExtension allows (unsignedByte up to 254). */
+    private const val MAX_CAD = 254
     private const val GPX_NAMESPACE = "http://www.topografix.com/GPX/1/1"
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
         .withZone(ZoneId.of("UTC"))
@@ -78,12 +82,17 @@ object GpxExporter {
             // Время
             builder.append("        <time>").append(formatIso8601(Date(point.timestamp))).append("</time>\n")
 
-            // Пульс. В TrackPointExtension v1 только atemp, wtemp, depth, hr, cad: ни точности
-            // (метры, а не HDOP), ни скорости там нет, и файл с ними не проходит схему
-            point.heartRate?.let { bpm ->
+            // Пульс и каденс. В TrackPointExtension v1 только atemp, wtemp, depth, hr, cad (в этом
+            // порядке): ни точности (метры, а не HDOP), ни скорости там нет, и файл с ними не
+            // проходит схему. Каденс бега в cad — шаги одной ноги, как пишут его другие программы
+            val bpm = point.heartRate
+            val strides = point.cadence?.takeIf { it.isFinite() && it > 0f }
+                ?.let { (it / 2).roundToInt().coerceAtMost(MAX_CAD) }
+            if (bpm != null || strides != null) {
                 builder.append("        <extensions>\n")
                 builder.append("          <gpxtpx:TrackPointExtension>\n")
-                builder.append("            <gpxtpx:hr>").append(bpm).append("</gpxtpx:hr>\n")
+                bpm?.let { builder.append("            <gpxtpx:hr>").append(it).append("</gpxtpx:hr>\n") }
+                strides?.let { builder.append("            <gpxtpx:cad>").append(it).append("</gpxtpx:cad>\n") }
                 builder.append("          </gpxtpx:TrackPointExtension>\n")
                 builder.append("        </extensions>\n")
             }

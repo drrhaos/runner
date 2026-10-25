@@ -90,8 +90,20 @@ object TrackDataJson {
                 afterPause = if (obj.booleanOr("after_pause", false)) true else null,
                 baroM = obj.number("baro_m")?.toFloat(),
                 // A backup or an older writer may hold 0 or junk: never into the average or a GPX
-                heartRate = HeartRates.valid(obj.number("hr")?.toInt())
+                heartRate = HeartRates.valid(obj.number("hr")?.toInt()),
+                stepM = obj.number("step_m")?.toFloat(),
+                podMps = obj.number("pod_mps")?.toFloat(),
+                rr = obj.ints("rr")
             )
+        }
+
+        /** The numbers of an array (anything else in it dropped); null when none or not an array. */
+        private fun JsonObject.ints(key: String): List<Int>? {
+            val el = get(key) ?: return null
+            if (!el.isJsonArray) return null
+            return el.asJsonArray.mapNotNull { item ->
+                if (item.isJsonPrimitive && item.asJsonPrimitive.isNumber) item.asInt else null
+            }.ifEmpty { null }
         }
 
         private fun JsonObject.number(key: String): Number? {

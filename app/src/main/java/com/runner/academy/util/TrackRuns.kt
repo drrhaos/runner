@@ -23,8 +23,9 @@ sealed class TrackRun {
     data class Bridge(val from: TrackPoint, val to: TrackPoint) : TrackRun() {
         override val points: List<TrackPoint> get() = listOf(from, to)
 
-        /** The bridged distance came from steps rather than the straight line. */
-        val fromPedometer: Boolean get() = to.source == LocationSource.PEDOMETER.name
+        /** The bridged distance is an estimate (steps or the foot pod) rather than the straight line. */
+        val fromPedometer: Boolean
+            get() = to.source == LocationSource.PEDOMETER.name || to.source == LocationSource.FOOT_POD.name
     }
 }
 
