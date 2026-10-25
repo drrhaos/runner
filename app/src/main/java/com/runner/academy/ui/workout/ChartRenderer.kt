@@ -390,8 +390,9 @@ class ChartRenderer(
                 } else {
                     val metres = String.format(Locale.getDefault(), "%.2f", step)
                     cadence.average.text = context.getString(R.string.chart_cadence_avg_step_format, display.spm, metres)
-                    cadence.average.contentDescription = CadenceText.averageA11y(context, display.spm) + ", " +
-                        context.getString(R.string.workout_details_step_a11y, metres)
+                    cadence.average.contentDescription = context.getString(
+                        R.string.workout_details_cadence_step_a11y, CadenceText.stepsPerMinute(context, display.spm), metres
+                    )
                 }
                 chart.contentDescription =
                     context.getString(R.string.chart_cadence_a11y, display.spm, range.first, range.second)

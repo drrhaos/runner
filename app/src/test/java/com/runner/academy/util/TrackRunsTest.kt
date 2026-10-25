@@ -88,8 +88,8 @@ class TrackRunsTest {
         )
         val bridges = runs.filterIsInstance<Bridge>()
         assertEquals(2, bridges.size)
-        assertTrue(bridges[0].fromPedometer)
-        assertFalse(bridges[1].fromPedometer)
+        assertTrue(bridges[0].estimated)
+        assertFalse(bridges[1].estimated)
     }
 
     @Test

@@ -42,27 +42,9 @@ object TrackCadence {
     /** Whether the track has cadence data at all: a step counter or per-point cadences. */
     fun hasData(points: List<TrackPoint>): Boolean = points.any { it.steps != null || it.cadence != null }
 
-    /**
-     * The cadence of each pair's later point over the pair's moving time (its time minus its
-     * overlap with [pauses]); pairs where either point has none are skipped. Null under a
-     * minute of such time.
-     */
-    private fun pointAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
-        var weighted = 0.0
-        var movingMs = 0L
-        for (i in 1 until points.size) {
-            val p = points[i - 1]
-            val q = points[i]
-            if (p.cadence == null) continue
-            val cadence = q.cadence?.takeIf { it.isFinite() && it > 0f } ?: continue
-            val spanMs = q.timestamp - p.timestamp
-            val pairMovingMs = (spanMs - TrackPauses.overlapMs(pauses, p.timestamp, q.timestamp)).coerceAtLeast(0L)
-            weighted += cadence.toDouble() * pairMovingMs
-            movingMs += pairMovingMs
-        }
-        if (movingMs < MIN_MOVING_MS) return null
-        return (weighted / movingMs).toFloat()
-    }
+    /** The points' cadence over moving time ([TrackPauses.movingAverage]); null under a minute of it. */
+    private fun pointAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? =
+        TrackPauses.movingAverage(points, pauses, MIN_MOVING_MS) { it.cadence }
 
     private fun stepAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
         val manualPauses = pauses?.filter { it.kind == PauseKind.MANUAL }

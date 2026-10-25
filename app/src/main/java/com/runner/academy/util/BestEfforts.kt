@@ -21,13 +21,10 @@ import kotlin.math.roundToLong
 object BestEfforts {
 
     /**
-     * Largest share of a window bridged by an estimate ([ESTIMATED_SOURCES]) for it to count;
+     * Largest share of a window bridged by an estimate ([LocationSource.estimated]) for it to count;
      * above zero the record is marked approximate.
      */
     const val MAX_STEPS_SHARE = 0.10f
-
-    /** Bridges whose distance is an estimate: steps, or the foot pod's speed. */
-    private val ESTIMATED_SOURCES = setOf(LocationSource.PEDOMETER.name, LocationSource.FOOT_POD.name)
 
     /** Floating error of the share: exactly 10 % by steps still counts. */
     private const val SHARE_EPSILON = 1e-9
@@ -63,7 +60,7 @@ object BestEfforts {
                     val point = points[i]
                     val step = TrackGeometry.stepDistanceMeters(prev, point).toDouble()
                         .takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-                    val bySteps = TrackGeometry.isBridgeStep(point) && point.source in ESTIMATED_SOURCES
+                    val bySteps = TrackGeometry.isBridgeStep(point) && LocationSource.isEstimated(point.source)
                     d[i] = d[i - 1] + step
                     s[i] = s[i - 1] + if (bySteps) step else 0.0
                     // Time never runs back: a step with an earlier timestamp takes no time

@@ -219,24 +219,27 @@ object FitImporter {
         val beats = ArrayList<RrIntervals.Beat>()
         var lastTime: Long? = null
         var hrvClock: Long? = null
+
+        /** Adds [intervals] one after another from [from]; returns the end of the last one. */
+        fun addFrom(from: Long, intervals: List<Long>?): Long {
+            var clock = from
+            for (interval in intervals.orEmpty()) {
+                clock += interval
+                beats += RrIntervals.Beat(clock, interval.toInt())
+            }
+            return clock
+        }
+
         for (message in messages) {
             when (message.global) {
                 HRV -> {
                     val anchor = lastTime ?: continue
-                    var clock = hrvClock?.takeIf { it >= anchor - HRV_RESYNC_MS } ?: anchor
-                    for (interval in message.longs(HRV_TIME).orEmpty()) {
-                        clock += interval
-                        beats += RrIntervals.Beat(clock, interval.toInt())
-                    }
-                    hrvClock = clock
+                    val from = hrvClock?.takeIf { it >= anchor - HRV_RESYNC_MS } ?: anchor
+                    hrvClock = addFrom(from, message.longs(HRV_TIME))
                 }
                 BEAT_INTERVALS -> {
                     val second = timeOf(message.long(FitDecoder.TIMESTAMP)) ?: continue
-                    var clock = second + (message.long(BEATS_TIMESTAMP_MS) ?: 0L)
-                    for (interval in message.longs(BEATS_TIME).orEmpty()) {
-                        clock += interval
-                        beats += RrIntervals.Beat(clock, interval.toInt())
-                    }
+                    addFrom(second + (message.long(BEATS_TIMESTAMP_MS) ?: 0L), message.longs(BEATS_TIME))
                 }
                 else -> timeOf(message.long(FitDecoder.TIMESTAMP))?.let { lastTime = it }
             }
