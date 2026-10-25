@@ -47,6 +47,7 @@ Runner is a full-featured running app that allows you to:
 - Current and average pace (min/km)
 - Calories burned
 - Heart rate (bpm) — UI placeholder; sensor integration is planned
+- HRV (beta) in the details of a workout with RR intervals: an aerobic threshold estimate from DFA alpha1, RMSSD, the share of artifacts
 
 ### 🗺️ Map
 - **OpenStreetMap** (Mapnik) in both themes, no API keys; in dark theme tiles are darkened with a colour filter (water and parks keep their colours)

@@ -13,6 +13,7 @@ import com.runner.academy.util.SegmentStats
 import com.runner.academy.util.SpeedPaceCalculator
 import com.runner.academy.util.TrackChartBuilder
 import com.runner.academy.util.TrackStepLength
+import com.runner.academy.util.hrv.HrvAnalysis
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.BarLineChartBase
 import com.github.mikephil.charting.charts.LineChart
@@ -353,6 +354,50 @@ class ChartRenderer(
         selectByTime(chart, points, valuesView) { e ->
             context.getString(R.string.chart_time_format, e.x.toInt()) + "\n" + valueText(e.y.roundToInt())
         }
+    }
+
+    /**
+     * The α1 line of the HRV card over minutes from the start ([HrvDisplay.Value.alpha1]), with
+     * the dashed 0.75 of the threshold; only looked at, no tap values (they belong to the track charts).
+     */
+    fun drawAlpha1(chart: LineChart, alpha1: List<Pair<Float, Float>>) {
+        configureInteraction(chart, legend = false)
+        chart.setTouchEnabled(false)
+        val axisTextColor = color(R.color.chart_axis_text)
+        val gridColor = color(R.color.chart_grid)
+        val seriesColor = color(R.color.chart_series_heart_rate)
+        chart.data = LineData(
+            LineDataSet(alpha1.map { (minutes, value) -> Entry(minutes, value) }, "α1").apply {
+                color = seriesColor
+                lineWidth = 2f
+                setDrawCircles(alpha1.size == 1)
+                setCircleColor(seriesColor)
+                circleRadius = 2f
+                setDrawCircleHole(false)
+                setDrawValues(false)
+            }
+        )
+        configureXAxis(chart, axisTextColor, gridColor) { value ->
+            context.getString(R.string.chart_time_format, value.toInt())
+        }
+        configureLeftAxis(chart, axisTextColor, gridColor)
+        chart.axisLeft.resetAxisMinimum()
+        chart.axisLeft.removeAllLimitLines()
+        chart.axisLeft.addLimitLine(
+            LimitLine(HrvAnalysis.THRESHOLD_ALPHA1.toFloat(), "0.75").apply {
+                lineColor = seriesColor
+                lineWidth = 1f
+                enableDashedLine(10f, 10f, 0f)
+                textColor = axisTextColor
+                textSize = 10f
+                labelPosition = LimitLine.LimitLabelPosition.RIGHT_TOP
+            }
+        )
+        chart.axisLeft.setDrawLimitLinesBehindData(true)
+        chart.axisRight.isEnabled = false
+        chart.contentDescription = context.getString(R.string.workout_details_hrv_chart_a11y)
+        chart.notifyDataSetChanged()
+        chart.invalidate()
     }
 
     /** The dashed average across a line chart, labelled [label], in the series [colorId]. */

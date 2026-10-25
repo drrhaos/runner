@@ -11,6 +11,7 @@ Current release: **`v.0.1.7`**.
 - Per-point cadence of files: the GPX (`cad`) and TCX (`RunCadence`) imports read it, the GPX export writes it; the average cadence is now computed for workouts without the phone's step sensor too (FIT, GPX, TCX imports)
 - Step length of a FIT file: the average step shows in the cadence card
 - RR intervals of a FIT file (`hrv`, `beat_intervals`) are kept in the track and go into the backup
+- An "HRV · beta" card in the details of a workout with RR intervals: an aerobic threshold estimate (the heart rate and pace where DFA alpha1 falls below 0.75) with an alpha1 chart, the RMSSD of the first 5 minutes and the share of artifacts; above 5 % the estimates are marked unreliable. An estimate, not a medical value
 
 ## 0.1.7 — `v.0.1.7`
 

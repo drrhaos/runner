@@ -950,6 +950,17 @@
     <string name="workout_details_hr_zone_range" translatable="false">%1$d–%2$d</string>
     <string name="workout_details_hr_zone_below_range" translatable="false">&lt; %1$d</string>
     <string name="workout_details_hr_zone_percent">%1$d%%</string>
+    <string name="workout_details_hrv_title">HRV · beta</string>
+    <string name="workout_details_hrv_note">An estimate from the RR intervals, not a medical value</string>
+    <string name="workout_details_hrv_threshold">Aerobic threshold (α1 0.75): %1$d bpm · %2$s</string>
+    <string name="workout_details_hrv_threshold_no_pace">Aerobic threshold (α1 0.75): %1$d bpm</string>
+    <string name="workout_details_hrv_no_threshold">α1 stayed above 0.75: the threshold was not reached</string>
+    <string name="workout_details_hrv_rmssd">RMSSD of the first 5 min: %1$d ms</string>
+    <string name="workout_details_hrv_quality">Artifacts: %1$d%%</string>
+    <string name="workout_details_hrv_unreliable">Artifacts: %1$d%%, the estimates are unreliable</string>
+    <string name="workout_details_hrv_show_chart">Show α1</string>
+    <string name="workout_details_hrv_hide_chart">Hide α1</string>
+    <string name="workout_details_hrv_chart_a11y">Chart of DFA alpha 1 over the run, the dashed line at 0.75</string>
     <!-- %3$s: the upper bound with hr_zone_bound_a11y; %4$s: the time in words; %5$s: percent_a11y -->
     <string name="workout_details_hr_zone_row_a11y">Zone %1$d, %2$d to %3$s: %4$s, %5$s</string>
     <!-- %1$s: the Z1 bound with hr_zone_bound_a11y -->

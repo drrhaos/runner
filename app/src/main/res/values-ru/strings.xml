@@ -957,6 +957,17 @@
     <string name="workout_details_hr_zones_basis">По максимальному пульсу %1$d (%2$s)</string>
     <string name="workout_details_hr_zone_below">ниже Z1</string>
     <string name="workout_details_hr_zone_percent">%1$d&#160;%%</string>
+    <string name="workout_details_hrv_title">ВСР · бета</string>
+    <string name="workout_details_hrv_note">Оценка по RR-интервалам, не медицинский показатель</string>
+    <string name="workout_details_hrv_threshold">Аэробный порог (α1 0,75): %1$d уд/мин · %2$s</string>
+    <string name="workout_details_hrv_threshold_no_pace">Аэробный порог (α1 0,75): %1$d уд/мин</string>
+    <string name="workout_details_hrv_no_threshold">α1 не опускался ниже 0,75: порог не достигнут</string>
+    <string name="workout_details_hrv_rmssd">RMSSD первых 5 мин: %1$d мс</string>
+    <string name="workout_details_hrv_quality">Артефакты: %1$d&#160;%%</string>
+    <string name="workout_details_hrv_unreliable">Артефакты: %1$d&#160;%%, оценки ненадёжны</string>
+    <string name="workout_details_hrv_show_chart">Показать график α1</string>
+    <string name="workout_details_hrv_hide_chart">Скрыть график α1</string>
+    <string name="workout_details_hrv_chart_a11y">График DFA альфа-1 по ходу пробежки, пунктир на 0,75</string>
     <!-- Без тире для TalkBack; «уд/мин» не склоняется, поэтому «до 171 уд/мин» и «меньше 95 уд/мин» верны -->
     <string name="workout_details_hr_zone_row_a11y">Зона %1$d, от %2$d до %3$s: %4$s, %5$s</string>
     <string name="workout_details_hr_zone_below_a11y">Ниже зоны 1, меньше %1$s: %2$s, %3$s</string>
