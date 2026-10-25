@@ -12,6 +12,7 @@ import com.runner.academy.util.HrZones
 import com.runner.academy.util.SegmentStats
 import com.runner.academy.util.SpeedPaceCalculator
 import com.runner.academy.util.TrackChartBuilder
+import com.runner.academy.util.TrackStepLength
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.BarLineChartBase
 import com.github.mikephil.charting.charts.LineChart
@@ -24,6 +25,7 @@ import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.formatter.ValueFormatter
 import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The cadence card: hidden as a whole, its chart, the tap values and the average in the title. */
@@ -89,6 +91,9 @@ class ChartRenderer(
 
     /** Min and max of the drawn cadence line; null: nothing to draw. */
     private var cadenceRange: Pair<Int, Int>? = null
+
+    /** The average step length of the shown track, next to the average cadence; null: none. */
+    private var stepLengthM: Float? = null
 
     /** The stored average and maximum heart rate, as the tile shows them; set on every row update. */
     var heartRateDisplay: HeartRateSummaryDisplay = HeartRateSummaryDisplay.None
@@ -278,6 +283,7 @@ class ChartRenderer(
         val chart = cadence.chart
         val points = trackData.points
         val runs = TrackChartBuilder.buildCadenceSeries(points, trackData.pauses)
+        stepLengthM = TrackStepLength.average(points, trackData.pauses)
         cadenceRange = runs.flatten().map { it.cadence.roundToInt() }.let { values ->
             if (values.isEmpty()) null else values.min() to values.max()
         }
@@ -377,8 +383,16 @@ class ChartRenderer(
                 leftAxis.addLimitLine(
                     averageLine(display.spm, context.getString(R.string.chart_cadence_limit_label, display.spm), R.color.chart_series_cadence)
                 )
-                cadence.average.text = context.getString(R.string.chart_cadence_avg_format, display.spm)
-                cadence.average.contentDescription = CadenceText.averageA11y(context, display.spm)
+                val step = stepLengthM
+                if (step == null) {
+                    cadence.average.text = context.getString(R.string.chart_cadence_avg_format, display.spm)
+                    cadence.average.contentDescription = CadenceText.averageA11y(context, display.spm)
+                } else {
+                    val metres = String.format(Locale.getDefault(), "%.2f", step)
+                    cadence.average.text = context.getString(R.string.chart_cadence_avg_step_format, display.spm, metres)
+                    cadence.average.contentDescription = CadenceText.averageA11y(context, display.spm) + ", " +
+                        context.getString(R.string.workout_details_step_a11y, metres)
+                }
                 chart.contentDescription =
                     context.getString(R.string.chart_cadence_a11y, display.spm, range.first, range.second)
             }

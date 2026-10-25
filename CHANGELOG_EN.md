@@ -6,6 +6,12 @@ Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `ve
 
 Current release: **`v.0.1.7`**.
 
+## Unreleased
+
+- Per-point cadence of files: the GPX (`cad`) and TCX (`RunCadence`) imports read it, the GPX export writes it; the average cadence is now computed for workouts without the phone's step sensor too (FIT, GPX, TCX imports)
+- Step length of a FIT file: the average step shows in the cadence card
+- RR intervals of a FIT file (`hrv`, `beat_intervals`) are kept in the track and go into the backup
+
 ## 0.1.7 — `v.0.1.7`
 
 - The refresh spinner in My workouts no longer blinks while scrolling: it shows only for a pull to refresh and goes away once the list has loaded

@@ -87,6 +87,7 @@ On **My Workouts**, the **+** FAB opens a speed dial:
 **Import**
 - **JSON backup** — including older `com.example.runner` / `export-all-workouts-example` builds (no `isFavorite`, no `after_gap` on points)
 - **Workout files** — GPX, TCX, FIT, `.gz` and ZIP archives (full exports of running services, nested archives, the app backup inside); the format is told by content, not by extension, anything else (photos, JSON summaries) is skipped silently
+- Workout files bring their per-point heart rate and cadence; a FIT file also its step length and RR intervals
 - **Folder** — recursive, each file told by content (a GPX in `.txt` too); photos, videos and sound are not opened. A TCX or FIT without GPS (treadmill) or with a frozen GPS is imported from its lap or session totals: distance, time, calories, no track
 - Workouts overlapping saved ones (or each other) in time are put aside and reviewed on the **Import conflicts** screen (a banner in My Workouts): skip, replace or keep both. Importing the same files again creates no duplicates
 
@@ -286,7 +287,7 @@ Each track point contains:
 - **JSON backup** (`formatVersion = 1`): full snapshot for migrating between installs / package IDs
   - Compatible with exports from `com.example.runner` (`feature/export-all-workouts-example`)
   - Legacy tracks without `after_gap`/`source` are normalized on import
-- **GPX**: standard fitness format (single workout or ZIP of all tracks)
+- **GPX**: standard fitness format (single workout or ZIP of all tracks); per-point heart rate and cadence in the TrackPointExtension
   - Opens in other running apps and services
 - **CSV**: statistics / workout list for spreadsheets
 

@@ -538,6 +538,8 @@
     <string name="chart_cadence_label">Каденс (шаг/мин)</string>
     <string name="chart_cadence_value">Каденс: %1$d шаг/мин</string>
     <string name="chart_cadence_avg_format">ср. %1$d шаг/мин</string>
+    <string name="chart_cadence_avg_step_format">ср. %1$d шаг/мин · шаг %2$s м</string>
+    <string name="workout_details_step_a11y">средний шаг %1$s метра</string>
     <string name="chart_cadence_limit_label">ср. %1$d</string>
     <string name="chart_cadence_a11y">График каденса, шагов в минуту: в среднем %1$d, от %2$d до %3$d</string>
     <string name="statistics_average_cadence_label">Средний каденс:</string>
