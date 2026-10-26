@@ -539,6 +539,8 @@ class WorkoutTrackingService : Service() {
             }
         } else {
             diagnostics.recordFix(location, FixResult.NOT_PROCESSED)
+            // The beats of a pause belong to no point: the first one after it would get them all
+            heartRateTracker?.takeRr(location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos())
             val (rawPoints, currentLoc) = gpsProcessor.processLocationWhenNotTracking(
                 location,
                 sessionManager.getSession().rawTrackDataPoints,
@@ -648,6 +650,8 @@ class WorkoutTrackingService : Service() {
         // Kept listening over the pause; re-armed if an abandoned restore stopped it
         ensureBarometer()
         gpsProcessor.onResume()
+        // The beats of the pause belong to no point, even when no fix came during it
+        heartRateTracker?.takeRr(SystemClock.elapsedRealtimeNanos())
         // A new auto-pause needs a fresh 10 s of standing after the resume
         autoPause.reset()
         // The moving time stood still over the pause: the window starts where it stopped

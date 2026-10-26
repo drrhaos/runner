@@ -161,4 +161,21 @@ class HeartRateReplayTest {
         assertTrue(inGap.isNotEmpty())
         assertTrue(inGap.all { it.rr == null })
     }
+
+    @Test
+    fun `the beats of a manual pause go into no point`() {
+        // 150 bpm throughout; paused by hand 120..300 s while standing still
+        val run = SyntheticRun(
+            route = SyntheticRun.blockLoop(2),
+            phases = listOf(Phase.Run(360.0, 3.0), Phase.Stand(180), Phase.Run(900.0, 3.0)),
+            strideM = 1.0,
+            hrAt = { 150 },
+            rr = true
+        )
+        val result = SessionReplay.run(run, settings.copy(autoPause = false), listOf(ReplayEvent.ManualPause(atSec = 120, sec = 180)))
+
+        val points = TrackDataJson.parse(result.savedWorkout.trackData)!!.points
+        // No point holds the 180 s of the pause: at most a few seconds of beats (one fix apart)
+        assertTrue(points.all { it.rr.orEmpty().sum() <= 5_000 })
+    }
 }

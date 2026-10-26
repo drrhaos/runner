@@ -33,10 +33,11 @@ data class HeartRateMeasurement(
      * kept the same way, and only plausible ones ([RrIntervals.plausible]).
      */
     fun toSample(elapsedNanos: Long): HeartRateSample {
-        val kept = if (contact == Contact.NOT_DETECTED) emptyList() else rrMs.filter(RrIntervals::plausible)
+        val noContact = contact == Contact.NOT_DETECTED
+        val kept = if (noContact) emptyList() else rrMs.filter(RrIntervals::plausible)
         return HeartRateSample(
             elapsedNanos,
-            if (contact == Contact.NOT_DETECTED) null else HeartRates.valid(bpm),
+            if (noContact) null else HeartRates.valid(bpm),
             rrMs = kept,
             rrDropped = rrMs.size - kept.size
         )

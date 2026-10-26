@@ -66,15 +66,16 @@ class HeartRateTracker(
         lastValidNanos = null
     }
 
-    /** Samples with RR intervals no fix has taken yet, in arrival order, at most [MAX_WAITING_RR]. */
+    /** Samples with RR intervals no fix has taken yet, in arrival order, at most [MAX_WAITING_SAMPLES]. */
     private val waitingRr = ArrayDeque<HeartRateSample>()
 
     /** RR intervals of samples pushed out of [waitingRr] since the last [takeRr]. */
     private var droppedWaiting = 0
 
+    /** Over [MAX_WAITING_SAMPLES] the oldest go (an hour without a fix), counted as not kept. */
     private fun keepWaiting(sample: HeartRateSample) {
         waitingRr.addLast(sample)
-        if (waitingRr.size > MAX_WAITING_RR) {
+        if (waitingRr.size > MAX_WAITING_SAMPLES) {
             val oldest = waitingRr.removeFirst()
             droppedWaiting += oldest.rrMs.size + oldest.rrDropped
         }
@@ -82,8 +83,8 @@ class HeartRateTracker(
 
     /**
      * The RR intervals for a fix at [elapsedNanos] (the point's `rr`): those of the samples up
-     * to that time no fix took before, and how many intervals were not kept since. Over
-     * [MAX_WAITING_RR] the oldest go (a long pause: no point to put them in), counted as dropped.
+     * to that time no fix took before, and how many intervals were not kept since. The paused
+     * service takes them too and drops them: the beats of a pause belong to no point.
      */
     @Synchronized
     fun takeRr(elapsedNanos: Long): RrTake {
@@ -94,11 +95,6 @@ class HeartRateTracker(
             val sample = waitingRr.removeFirst()
             intervals += sample.rrMs
             dropped += sample.rrDropped
-        }
-        val over = intervals.size - MAX_WAITING_RR
-        if (over > 0) {
-            dropped += over
-            intervals.subList(0, over).clear()
         }
         return RrTake(intervals.ifEmpty { null }, dropped)
     }
@@ -126,7 +122,7 @@ class HeartRateTracker(
     companion object {
         const val LEASE_OWNER = "workout"
 
-        /** About an hour of beats: more waiting means a pause, its beats belong to no point. */
-        const val MAX_WAITING_RR = 5_000
+        /** An hour of samples at 1 Hz with no fix to take them. */
+        const val MAX_WAITING_SAMPLES = 3_600
     }
 }

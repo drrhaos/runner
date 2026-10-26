@@ -196,7 +196,7 @@ object SessionReplay {
             while (fixes.isNotEmpty() && fixes.first().timestamp < now + TICK_MS) {
                 val fix = fixes.removeFirst()
                 // Delivered without batching: received in the second of its own time
-                if (live.tracking) live.onFix(fix, receivedAt = maxOf(now, fix.timestamp))
+                if (live.tracking) live.onFix(fix, receivedAt = maxOf(now, fix.timestamp)) else live.onPausedFix(fix)
             }
         }
         return live.stop(start + stopSec * TICK_MS)
@@ -399,6 +399,11 @@ object SessionReplay {
             )
         }
 
+        /** The paused branch of `updateLocation`: the beats of the pause belong to no point. */
+        fun onPausedFix(fix: TrackPoint) {
+            heartRate?.takeRr(fix.timestamp * NANOS_PER_MS)
+        }
+
         /** The tracking branch of `updateLocation`, the fix received at [receivedAt]. */
         fun onFix(fix: TrackPoint, receivedAt: Long) {
             val session = manager.getSession()
@@ -471,6 +476,7 @@ object SessionReplay {
             if (before != null && after != null) droppedSteps += after - before
             stepsAtPause = null
             processor.onResume()
+            heartRate?.takeRr(now * NANOS_PER_MS)
             autoPause.reset()
             livePaceTracker.restart(atMovingMs = manager.getSession().movingTime)
             manager.resume(now)

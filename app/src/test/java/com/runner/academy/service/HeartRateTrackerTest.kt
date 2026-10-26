@@ -90,13 +90,13 @@ class HeartRateTrackerTest {
     }
 
     @Test
-    fun `waiting rr intervals are capped, the oldest go`() {
+    fun `waiting samples are capped, the oldest go`() {
         tracker.start()
-        repeat(HeartRateTracker.MAX_WAITING_RR + 10) { i -> sensor.emit(150, atNanos = now - s + i, rrMs = listOf(400 + i % 10)) }
+        repeat(HeartRateTracker.MAX_WAITING_SAMPLES + 10) { i -> sensor.emit(150, atNanos = now - s + i, rrMs = listOf(400 + i % 10)) }
 
         val take = tracker.takeRr(now)
 
-        assertEquals(HeartRateTracker.MAX_WAITING_RR, take.intervals!!.size)
+        assertEquals(HeartRateTracker.MAX_WAITING_SAMPLES, take.intervals!!.size)
         assertEquals(10, take.dropped)
     }
 
