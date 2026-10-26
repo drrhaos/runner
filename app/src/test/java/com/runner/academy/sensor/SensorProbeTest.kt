@@ -36,7 +36,7 @@ class SensorProbeTest {
         assertEquals(emptyList<ProbeResult>(), results)
 
         link.listener!!.onBattery(80)
-        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 80)), results)
+        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 80, setOf(SensorType.HEART_RATE))), results)
     }
 
     @Test
@@ -45,7 +45,7 @@ class SensorProbeTest {
         assertFalse(EnableNotify(SensorType.HEART_RATE) in link.drain())
         // A device refusing CCCD writes is still a heart-rate sensor: nothing waits for one
         link.listener!!.onBattery(null)
-        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", null)), results)
+        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", null, setOf(SensorType.HEART_RATE))), results)
     }
 
     @Test
@@ -57,11 +57,32 @@ class SensorProbeTest {
     }
 
     @Test
+    fun `a device with both measurements reports both`() {
+        val pod = SensorProbe(link, scheduler, nowMs = { scheduler.nowMs }, onResult = { results += it }, type = SensorType.FOOT_POD)
+        pod.start(addr)
+        link.event(LinkEvent.Connected)
+        link.event(LinkEvent.ServicesOk(SensorType.entries.toSet()))
+        link.listener!!.onBattery(70)
+
+        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 70, SensorType.entries.toSet())), results)
+    }
+
+    @Test
+    fun `a heart-rate sensor is no foot pod`() {
+        val pod = SensorProbe(link, scheduler, nowMs = { scheduler.nowMs }, onResult = { results += it }, type = SensorType.FOOT_POD)
+        pod.start(addr)
+        link.event(LinkEvent.Connected)
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
+
+        assertEquals(listOf(ProbeResult.Failed(ProbeFailure.MISSING_SERVICE)), results)
+    }
+
+    @Test
     fun `a device without HRS is not a heart-rate sensor`() {
         probe.start(addr)
         link.event(LinkEvent.Connected)
         link.event(LinkEvent.ServicesOk(emptySet()))
-        assertEquals(listOf(ProbeResult.Failed(ProbeFailure.NOT_HEART_RATE_SENSOR)), results)
+        assertEquals(listOf(ProbeResult.Failed(ProbeFailure.MISSING_SERVICE)), results)
         assertTrue(link.stopped)
     }
 
@@ -85,7 +106,7 @@ class SensorProbeTest {
         link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
         assertTrue(ReadBattery in link.drain())
         link.listener!!.onBattery(55)
-        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 55)), results)
+        assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 55, setOf(SensorType.HEART_RATE))), results)
     }
 
     @Test
@@ -131,7 +152,7 @@ class SensorProbeTest {
         val held = mutableListOf<String>()
         var released = 0
         val result = async(start = CoroutineStart.UNDISPATCHED) {
-            SensorProbe.run(addr, link, scheduler, { 0L }, holdOff = { held += it; SensorLease { released++ } })
+            SensorProbe.run(addr, SensorType.HEART_RATE, link, scheduler, { 0L }, holdOff = { held += it; SensorLease { released++ } })
         }
         assertEquals(listOf(addr), held)
         assertEquals(0, released)
@@ -139,7 +160,7 @@ class SensorProbeTest {
         link.event(LinkEvent.Connected)
         link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
         link.listener!!.onBattery(80)
-        assertEquals(ProbeResult.Ok("HR Strap 10 1234", 80), result.await())
+        assertEquals(ProbeResult.Ok("HR Strap 10 1234", 80, setOf(SensorType.HEART_RATE)), result.await())
         assertEquals(1, released)
     }
 
@@ -147,7 +168,7 @@ class SensorProbeTest {
     fun `a cancelled run disconnects and gives the device back`() = runBlocking {
         var released = 0
         val result = async(start = CoroutineStart.UNDISPATCHED) {
-            SensorProbe.run(addr, link, scheduler, { 0L }, holdOff = { SensorLease { released++ } })
+            SensorProbe.run(addr, SensorType.HEART_RATE, link, scheduler, { 0L }, holdOff = { SensorLease { released++ } })
         }
         result.cancel()
         result.join()

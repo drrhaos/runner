@@ -323,7 +323,7 @@ class AddSensorViewModelTest {
         runCurrent()
         assertEquals(Probing(strap), vm.step)
 
-        scanner.probeResult.complete(ProbeResult.Ok(name = "Strap stack", batteryPercent = 90))
+        scanner.probeResult.complete(ProbeResult.Ok(name = "Strap stack", batteryPercent = 90, types = setOf(SensorType.HEART_RATE)))
         runCurrent()
 
         assertEquals(Paired("HR Strap 10"), vm.step)
@@ -337,7 +337,7 @@ class AddSensorViewModelTest {
     fun `a device without an advertised name takes the probed one`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.probe(chestStrap)
-        scanner.probeResult.complete(ProbeResult.Ok(name = "Run Watch", batteryPercent = null))
+        scanner.probeResult.complete(ProbeResult.Ok(name = "Run Watch", batteryPercent = null, types = setOf(SensorType.HEART_RATE)))
         runCurrent()
 
         assertEquals(Paired("Run Watch"), vm.step)
@@ -349,7 +349,7 @@ class AddSensorViewModelTest {
         paired = PairedSensor(SensorType.HEART_RATE, "OLD", "HR Strap 7", 1L, null, null)
         val vm = viewModel()
         vm.probe(strap)
-        scanner.probeResult.complete(ProbeResult.Ok(null, null))
+        scanner.probeResult.complete(ProbeResult.Ok(null, null, setOf(SensorType.HEART_RATE)))
         runCurrent()
 
         assertEquals(strap.address, paired?.address)
@@ -362,7 +362,7 @@ class AddSensorViewModelTest {
         vm.check(all31, true)
         advanceUntilIdle()
 
-        for (reason in listOf(ProbeFailure.UNREACHABLE, ProbeFailure.NOT_HEART_RATE_SENSOR, ProbeFailure.BLUETOOTH_OFF)) {
+        for (reason in listOf(ProbeFailure.UNREACHABLE, ProbeFailure.MISSING_SERVICE, ProbeFailure.BLUETOOTH_OFF)) {
             scanner.probeResult = kotlinx.coroutines.CompletableDeferred(ProbeResult.Failed(reason))
             vm.probe(strap)
             runCurrent()
