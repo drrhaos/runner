@@ -157,8 +157,9 @@ class BleHeartRateSensor(
         feed(event)
     }
 
-    override fun onHeartRate(value: ByteArray, elapsedNanos: Long) {
+    override fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long) {
         seen(save = false)
+        if (type != SensorType.HEART_RATE) return publish()
         HeartRateParser.parse(value)?.let { _samples.tryEmit(it.toSample(elapsedNanos)) }
         publish()
     }

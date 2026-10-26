@@ -5,7 +5,7 @@ import com.runner.academy.sensor.LinkCommand.Close
 import com.runner.academy.sensor.LinkCommand.ConnectAuto
 import com.runner.academy.sensor.LinkCommand.ConnectDirect
 import com.runner.academy.sensor.LinkCommand.Discover
-import com.runner.academy.sensor.LinkCommand.EnableHrNotify
+import com.runner.academy.sensor.LinkCommand.EnableNotify
 import com.runner.academy.sensor.LinkCommand.ReadBattery
 import com.runner.academy.sensor.LinkCommand.Schedule
 import com.runner.academy.sensor.LinkEvent.Acquired
@@ -20,6 +20,7 @@ import com.runner.academy.sensor.LinkEvent.Released
 import com.runner.academy.sensor.LinkEvent.Sample
 import com.runner.academy.sensor.LinkEvent.ServicesOk
 import com.runner.academy.sensor.LinkEvent.Timeout
+import com.runner.academy.sensor.LinkEvent.TypesChanged
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,8 +32,12 @@ class ConnectionMachineTest {
     private val addr = "AA:BB:CC:DD:EE:FF"
 
     /** Drives a machine with a fake clock and keeps every command it ever returned. */
-    private inner class Run(address: String? = addr, bluetoothOn: Boolean = true) {
-        val machine = ConnectionMachine(address, bluetoothOn)
+    private inner class Run(
+        address: String? = addr,
+        bluetoothOn: Boolean = true,
+        types: Set<SensorType> = setOf(SensorType.HEART_RATE)
+    ) {
+        val machine = ConnectionMachine(address, bluetoothOn, types)
         val all = mutableListOf<LinkCommand>()
         var now = 1_000_000L
 
@@ -45,8 +50,8 @@ class ConnectionMachineTest {
         fun connected(): Run {
             on(Acquired)
             on(Connected, 500)
-            on(ServicesOk(hasHrs = true), 100)
-            on(NotifyEnabled, 100)
+            on(ServicesOk(setOf(SensorType.HEART_RATE)), 100)
+            on(NotifyEnabled(SensorType.HEART_RATE), 100)
             return this
         }
 
@@ -112,8 +117,8 @@ class ConnectionMachineTest {
         run.on(Acquired)
         assertEquals(listOf(Cancel(LinkTimer.CONNECT), Discover, Schedule(LinkTimer.SILENCE, 15_000L)), run.on(Connected))
         assertEquals(SensorLink.CONNECTED, run.machine.link)
-        assertEquals(listOf(EnableHrNotify), run.on(ServicesOk(hasHrs = true)))
-        assertEquals(listOf(ReadBattery), run.on(NotifyEnabled))
+        assertEquals(listOf(EnableNotify(SensorType.HEART_RATE)), run.on(ServicesOk(setOf(SensorType.HEART_RATE))))
+        assertEquals(listOf(ReadBattery), run.on(NotifyEnabled(SensorType.HEART_RATE)))
         assertEquals(SensorLink.CONNECTED, run.machine.link)
     }
 
@@ -122,8 +127,8 @@ class ConnectionMachineTest {
         val run = Run().connected()
         run.on(Disconnected(8), 10_000)
         run.on(Timeout(LinkTimer.RETRY), 1_000)
-        val setup = listOf(run.on(Connected, 500), run.on(ServicesOk(true)), run.on(NotifyEnabled)).flatten()
-        assertEquals(listOf(Discover, EnableHrNotify, ReadBattery), setup.filter { it !is Schedule && it !is Cancel })
+        val setup = listOf(run.on(Connected, 500), run.on(ServicesOk(setOf(SensorType.HEART_RATE))), run.on(NotifyEnabled(SensorType.HEART_RATE))).flatten()
+        assertEquals(listOf(Discover, EnableNotify(SensorType.HEART_RATE), ReadBattery), setup.filter { it !is Schedule && it !is Cancel })
     }
 
     @Test
@@ -153,7 +158,7 @@ class ConnectionMachineTest {
         val run = Run()
         run.on(Acquired)
         run.on(Connected, 500)
-        run.on(ServicesOk(true))
+        run.on(ServicesOk(setOf(SensorType.HEART_RATE)))
         assertEquals(Close, run.on(Timeout(LinkTimer.SILENCE), 15_000).first())
         assertEquals(SensorLink.CONNECTING, run.machine.link)
     }
@@ -219,8 +224,8 @@ class ConnectionMachineTest {
         run.failRetry(7_000)
         assertEquals(listOf(Discover, Schedule(LinkTimer.SILENCE, 15_000L)), run.on(Connected, 120_000))
         assertEquals(SensorLink.CONNECTED, run.machine.link)
-        run.on(ServicesOk(true))
-        run.on(NotifyEnabled)
+        run.on(ServicesOk(setOf(SensorType.HEART_RATE)))
+        run.on(NotifyEnabled(SensorType.HEART_RATE))
         assertTrue(run.on(Disconnected(8), 30_000).contains(Schedule(LinkTimer.RETRY, 1_000L)))
     }
 
@@ -259,9 +264,9 @@ class ConnectionMachineTest {
         val run = Run()
         run.on(Acquired)
         run.on(Connected)
-        assertEquals(listOf(Cancel(LinkTimer.SILENCE), Close), run.on(ServicesOk(hasHrs = false)))
+        assertEquals(listOf(Cancel(LinkTimer.SILENCE), Close), run.on(ServicesOk(emptySet())))
         assertEquals(SensorLink.IDLE, run.machine.link)
-        assertEquals(LinkFailure.NO_HEART_RATE_SERVICE, run.machine.failure)
+        assertEquals(LinkFailure.NO_SERVICE, run.machine.failure)
         assertEquals(emptyList<LinkCommand>(), run.on(Disconnected(0), 5_000))
         assertEquals(emptyList<LinkCommand>(), run.on(Timeout(LinkTimer.RETRY), 5_000))
     }
@@ -271,21 +276,21 @@ class ConnectionMachineTest {
         val run = Run()
         run.on(Acquired)
         run.on(Connected)
-        run.on(ServicesOk(hasHrs = false))
+        run.on(ServicesOk(emptySet()))
 
         assertEquals(listOf(Close), run.on(Released))
         assertEquals(emptyList<LinkCommand>(), run.on(Acquired))
         assertEquals(SensorLink.IDLE, run.machine.link)
-        assertEquals(LinkFailure.NO_HEART_RATE_SERVICE, run.machine.failure)
+        assertEquals(LinkFailure.NO_SERVICE, run.machine.failure)
 
         assertEquals(listOf(Close), run.on(BtOff))
         assertEquals(SensorLink.BLUETOOTH_OFF, run.machine.link)
         assertEquals(emptyList<LinkCommand>(), run.on(BtOn))
         assertEquals(SensorLink.IDLE, run.machine.link)
-        assertEquals(LinkFailure.NO_HEART_RATE_SERVICE, run.machine.failure)
+        assertEquals(LinkFailure.NO_SERVICE, run.machine.failure)
 
         assertEquals(emptyList<LinkCommand>(), run.on(AddressChanged(addr)))
-        assertEquals(LinkFailure.NO_HEART_RATE_SERVICE, run.machine.failure)
+        assertEquals(LinkFailure.NO_SERVICE, run.machine.failure)
         assertFalse(run.all.drop(3).any { it is ConnectDirect || it is ConnectAuto })
     }
 
@@ -294,7 +299,7 @@ class ConnectionMachineTest {
         val run = Run()
         run.on(Acquired)
         run.on(Connected)
-        run.on(ServicesOk(hasHrs = false))
+        run.on(ServicesOk(emptySet()))
         val other = "11:22:33:44:55:66"
         assertEquals(listOf(Close, ConnectDirect(other), Schedule(LinkTimer.CONNECT, 30_000L)), run.on(AddressChanged(other)))
         assertNull(run.machine.failure)
@@ -430,8 +435,8 @@ class ConnectionMachineTest {
     fun `stale callbacks out of place are ignored`() {
         val run = Run()
         run.on(Acquired)
-        assertEquals(emptyList<LinkCommand>(), run.on(NotifyEnabled))
-        assertEquals(emptyList<LinkCommand>(), run.on(ServicesOk(true)))
+        assertEquals(emptyList<LinkCommand>(), run.on(NotifyEnabled(SensorType.HEART_RATE)))
+        assertEquals(emptyList<LinkCommand>(), run.on(ServicesOk(setOf(SensorType.HEART_RATE))))
         assertEquals(emptyList<LinkCommand>(), run.on(Timeout(LinkTimer.RETRY)))
         assertEquals(emptyList<LinkCommand>(), run.on(Timeout(LinkTimer.SILENCE)))
         assertEquals(SensorLink.CONNECTING, run.machine.link)
@@ -446,7 +451,7 @@ class ConnectionMachineTest {
                 connected()
                 on(Disconnected(GATT_ERROR), 60_000)
                 failRetry(1_000); failRetry(3_000); failRetry(7_000)
-                on(Connected, 90_000); on(ServicesOk(true)); on(NotifyEnabled)
+                on(Connected, 90_000); on(ServicesOk(setOf(SensorType.HEART_RATE))); on(NotifyEnabled(SensorType.HEART_RATE))
                 on(Timeout(LinkTimer.SILENCE), 15_000)
                 on(Timeout(LinkTimer.RETRY), 1_000)
             },
@@ -464,7 +469,7 @@ class ConnectionMachineTest {
                 on(Timeout(LinkTimer.RETRY), 1_000)
                 on(Connected); on(OpFailed)
                 on(Timeout(LinkTimer.RETRY), 3_000)
-                on(Connected); on(ServicesOk(false))
+                on(Connected); on(ServicesOk(emptySet()))
                 on(AddressChanged("11:22:33:44:55:66"))
                 on(Disconnected(GATT_ERROR))
                 on(Timeout(LinkTimer.RETRY), 1_000)
@@ -483,6 +488,68 @@ class ConnectionMachineTest {
                 assertTrue("scenario $index: ${run.all[i]} at $i without Close: ${run.all}", i > 0 && run.all[i - 1] == Close)
             }
         }
+    }
+
+    // --- Several types on one device ----------------------------------------------------------
+
+    private val both = setOf(SensorType.HEART_RATE, SensorType.FOOT_POD)
+
+    @Test
+    fun `a device paired for two types turns both on before it counts as connected`() {
+        val run = Run(types = both)
+        run.on(Acquired)
+        run.on(Connected, 500)
+
+        assertEquals(
+            listOf(EnableNotify(SensorType.HEART_RATE), EnableNotify(SensorType.FOOT_POD)),
+            run.on(ServicesOk(both))
+        )
+        assertEquals(emptyList<LinkCommand>(), run.on(NotifyEnabled(SensorType.FOOT_POD)))
+        assertEquals(listOf(ReadBattery), run.on(NotifyEnabled(SensorType.HEART_RATE)))
+        assertEquals(SensorLink.CONNECTED, run.machine.link)
+    }
+
+    @Test
+    fun `only the paired types the device has are turned on`() {
+        val run = Run(types = setOf(SensorType.FOOT_POD))
+        run.on(Acquired)
+        run.on(Connected, 500)
+
+        assertEquals(listOf(EnableNotify(SensorType.FOOT_POD)), run.on(ServicesOk(both)))
+    }
+
+    @Test
+    fun `a device with none of its types is given up until the types change`() {
+        val run = Run(types = setOf(SensorType.FOOT_POD))
+        run.on(Acquired)
+        run.on(Connected, 500)
+        run.on(ServicesOk(setOf(SensorType.HEART_RATE)))
+        assertEquals(LinkFailure.NO_SERVICE, run.machine.failure)
+
+        val commands = run.on(TypesChanged(setOf(SensorType.HEART_RATE)))
+
+        assertNull(run.machine.failure)
+        assertTrue(commands.any { it is ConnectDirect })
+    }
+
+    @Test
+    fun `a type added while connected reconnects to turn it on`() {
+        val run = Run().connected()
+
+        val commands = run.on(TypesChanged(both))
+
+        assertEquals(Close, commands.filter { it !is Cancel }.first())
+        assertTrue(commands.any { it is ConnectDirect })
+        assertEquals(both, run.machine.types)
+    }
+
+    @Test
+    fun `no types left closes and stays idle`() {
+        val run = Run().connected()
+
+        assertTrue(Close in run.on(TypesChanged(emptySet())))
+        assertEquals(SensorLink.IDLE, run.machine.link)
+        assertEquals(emptyList<LinkCommand>(), run.on(Released).filter { it is ConnectDirect })
     }
 
     private companion object {

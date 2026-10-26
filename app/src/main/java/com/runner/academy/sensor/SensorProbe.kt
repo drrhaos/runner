@@ -45,7 +45,7 @@ class SensorProbe(
         when (event) {
             // The machine would go on to notifications; the probe reads the battery instead
             is LinkEvent.ServicesOk ->
-                if (event.hasHrs) {
+                if (SensorType.HEART_RATE in event.found) {
                     hasHrs = true
                     link.execute(LinkCommand.ReadBattery)
                 } else {
@@ -64,7 +64,7 @@ class SensorProbe(
         if (!done && hasHrs) finish(ProbeResult.Ok(link.deviceName, percent))
     }
 
-    override fun onHeartRate(value: ByteArray, elapsedNanos: Long) = Unit
+    override fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long) = Unit
 
     override fun onGattError(status: Int?) = Unit
 

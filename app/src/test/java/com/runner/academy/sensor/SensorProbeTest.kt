@@ -3,7 +3,7 @@ package com.runner.academy.sensor
 import com.runner.academy.sensor.LinkCommand.Close
 import com.runner.academy.sensor.LinkCommand.ConnectDirect
 import com.runner.academy.sensor.LinkCommand.Discover
-import com.runner.academy.sensor.LinkCommand.EnableHrNotify
+import com.runner.academy.sensor.LinkCommand.EnableNotify
 import com.runner.academy.sensor.LinkCommand.ReadBattery
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -24,7 +24,7 @@ class SensorProbeTest {
     private fun throughDiscovery() {
         probe.start(addr)
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = true))
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
     }
 
     @Test
@@ -42,7 +42,7 @@ class SensorProbeTest {
     @Test
     fun `notifications are not needed to pass`() {
         throughDiscovery()
-        assertFalse(EnableHrNotify in link.drain())
+        assertFalse(EnableNotify(SensorType.HEART_RATE) in link.drain())
         // A device refusing CCCD writes is still a heart-rate sensor: nothing waits for one
         link.listener!!.onBattery(null)
         assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", null)), results)
@@ -60,7 +60,7 @@ class SensorProbeTest {
     fun `a device without HRS is not a heart-rate sensor`() {
         probe.start(addr)
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = false))
+        link.event(LinkEvent.ServicesOk(emptySet()))
         assertEquals(listOf(ProbeResult.Failed(ProbeFailure.NOT_HEART_RATE_SENSOR)), results)
         assertTrue(link.stopped)
     }
@@ -82,7 +82,7 @@ class SensorProbeTest {
         link.event(LinkEvent.Timeout(LinkTimer.RETRY))
         link.drain()
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = true))
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
         assertTrue(ReadBattery in link.drain())
         link.listener!!.onBattery(55)
         assertEquals(listOf(ProbeResult.Ok("HR Strap 10 1234", 55)), results)
@@ -137,7 +137,7 @@ class SensorProbeTest {
         assertEquals(0, released)
 
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = true))
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
         link.listener!!.onBattery(80)
         assertEquals(ProbeResult.Ok("HR Strap 10 1234", 80), result.await())
         assertEquals(1, released)

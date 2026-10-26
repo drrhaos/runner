@@ -6,6 +6,7 @@ import java.util.UUID
 /** The standard Bluetooth SIG UUIDs the sensors use. */
 object GattUuids {
     val HEART_RATE_SERVICE: UUID = uuid16(0x180D)
+    val RUNNING_SPEED_CADENCE_SERVICE: UUID = uuid16(0x1814)
     val BATTERY_SERVICE: UUID = uuid16(0x180F)
 
     /** Client Characteristic Configuration: notifications on/off. */
@@ -20,6 +21,7 @@ object GattUuids {
 data class GattCharacteristic(val service: UUID, val uuid: UUID) {
     companion object {
         val HEART_RATE_MEASUREMENT = GattCharacteristic(GattUuids.HEART_RATE_SERVICE, GattUuids.uuid16(0x2A37))
+        val RSC_MEASUREMENT = GattCharacteristic(GattUuids.RUNNING_SPEED_CADENCE_SERVICE, GattUuids.uuid16(0x2A53))
         val BATTERY_LEVEL = GattCharacteristic(GattUuids.BATTERY_SERVICE, GattUuids.uuid16(0x2A19))
     }
 }

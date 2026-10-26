@@ -1,7 +1,15 @@
 package com.runner.academy.sensor
 
-/** A kind of external sensor; one paired device per type. */
-enum class SensorType { HEART_RATE }
+/**
+ * A kind of external sensor, by the standard measurement its device sends; one paired device
+ * per type, one device may serve several types.
+ */
+enum class SensorType(val measurement: GattCharacteristic) {
+    HEART_RATE(GattCharacteristic.HEART_RATE_MEASUREMENT),
+
+    /** A foot pod: Running Speed and Cadence `0x1814`. */
+    FOOT_POD(GattCharacteristic.RSC_MEASUREMENT)
+}
 
 /** How a sensor is reachable right now. */
 enum class SensorLink {

@@ -6,7 +6,7 @@ import com.runner.academy.sensor.LinkCommand.Close
 import com.runner.academy.sensor.LinkCommand.ConnectAuto
 import com.runner.academy.sensor.LinkCommand.ConnectDirect
 import com.runner.academy.sensor.LinkCommand.Discover
-import com.runner.academy.sensor.LinkCommand.EnableHrNotify
+import com.runner.academy.sensor.LinkCommand.EnableNotify
 import com.runner.academy.sensor.LinkCommand.ReadBattery
 import com.runner.academy.sensor.SensorDiagEvent.Kind
 import kotlinx.coroutines.CoroutineScope
@@ -76,8 +76,8 @@ class BleHeartRateSensorTest {
     private fun connected(s: BleHeartRateSensor): SensorLease {
         val lease = s.acquire("test")
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = true))
-        link.event(LinkEvent.NotifyEnabled)
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
+        link.event(LinkEvent.NotifyEnabled(SensorType.HEART_RATE))
         link.drain()
         diag.clear()
         return lease
@@ -118,9 +118,9 @@ class BleHeartRateSensorTest {
         link.drain()
         link.event(LinkEvent.Connected)
         assertTrue(Discover in link.drain())
-        link.event(LinkEvent.ServicesOk(hasHrs = true))
-        assertEquals(listOf(EnableHrNotify), link.drain())
-        link.event(LinkEvent.NotifyEnabled)
+        link.event(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)))
+        assertEquals(listOf(EnableNotify(SensorType.HEART_RATE)), link.drain())
+        link.event(LinkEvent.NotifyEnabled(SensorType.HEART_RATE))
         assertEquals(listOf(ReadBattery), link.drain())
         assertEquals(SensorLink.CONNECTED, s.status.value.link)
         assertEquals(listOf(Kind.CONNECTING, Kind.CONNECTED), diag.map { it.kind })
@@ -154,11 +154,11 @@ class BleHeartRateSensorTest {
         store.put(strap)
         val s = sensor()
         connected(s)
-        link.listener!!.onHeartRate(byteArrayOf(0x16, 72), 5_000L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0x16, 72), 5_000L)
         // Contact supported but not detected
-        link.listener!!.onHeartRate(byteArrayOf(0x04, 72), 6_000L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0x04, 72), 6_000L)
         // Not a valid packet: no sample
-        link.listener!!.onHeartRate(byteArrayOf(), 7_000L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(), 7_000L)
         assertEquals(listOf(HeartRateSample(5_000L, 72), HeartRateSample(6_000L, null)), samples)
     }
 
@@ -167,18 +167,18 @@ class BleHeartRateSensorTest {
         store.put(strap)
         val s = sensor()
         connected(s)
-        link.listener!!.onHeartRate(byteArrayOf(0, 70), 1L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0, 70), 1L)
         assertEquals(wallMs, s.status.value.lastSeenAt)
         assertEquals(wallMs, store.get(SensorType.HEART_RATE)!!.lastSeenAt)
         val firstSaved = wallMs
 
         wallMs += 30_000
-        link.listener!!.onHeartRate(byteArrayOf(0, 70), 2L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0, 70), 2L)
         assertEquals(wallMs, s.status.value.lastSeenAt)
         assertEquals(firstSaved, store.get(SensorType.HEART_RATE)!!.lastSeenAt)
 
         wallMs += 30_000
-        link.listener!!.onHeartRate(byteArrayOf(0, 70), 3L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0, 70), 3L)
         assertEquals(wallMs, store.get(SensorType.HEART_RATE)!!.lastSeenAt)
     }
 
@@ -187,9 +187,9 @@ class BleHeartRateSensorTest {
         store.put(strap)
         val s = sensor()
         connected(s)
-        link.listener!!.onHeartRate(byteArrayOf(0, 70), 1L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0, 70), 1L)
         wallMs += 10_000
-        link.listener!!.onHeartRate(byteArrayOf(0, 70), 2L)
+        link.listener!!.onMeasurement(SensorType.HEART_RATE, byteArrayOf(0, 70), 2L)
         link.event(LinkEvent.Disconnected(8))
         assertEquals(wallMs, store.get(SensorType.HEART_RATE)!!.lastSeenAt)
         assertEquals(SensorDiagEvent(Kind.DISCONNECTED, 8), diag.first())
@@ -366,7 +366,7 @@ class BleHeartRateSensorTest {
         val s = sensor()
         s.acquire("devices")
         link.event(LinkEvent.Connected)
-        link.event(LinkEvent.ServicesOk(hasHrs = false))
+        link.event(LinkEvent.ServicesOk(emptySet()))
         assertEquals(SensorLink.IDLE, s.status.value.link)
     }
 
