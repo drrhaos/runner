@@ -87,8 +87,8 @@ class SensorProbe(
 
         /**
          * Probes [address] over [link], suspending until the result; cancelling disconnects.
-         * [holdOff] keeps the heart-rate sensor off the device meanwhile (see
-         * [BleHeartRateSensor.holdOff]): its release comes after the probe has closed.
+         * [holdOff] keeps the paired sensors off the device meanwhile (see
+         * [SensorHub.holdOff]): its release comes after the probe has closed.
          */
         suspend fun run(
             address: String,

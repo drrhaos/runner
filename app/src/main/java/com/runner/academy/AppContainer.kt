@@ -15,6 +15,7 @@ import com.runner.academy.sensor.HeartRateOverride
 import com.runner.academy.sensor.HeartRateSensor
 import com.runner.academy.sensor.PairedSensor
 import com.runner.academy.sensor.PairedSensorStore
+import com.runner.academy.sensor.SensorHub
 import com.runner.academy.sensor.SensorLease
 import com.runner.academy.sensor.SensorScanner
 import com.runner.academy.sensor.SensorType
@@ -97,11 +98,12 @@ class AppContainer(context: Context) {
     /** Bluetooth LE and the BLE thread; null on a device without Bluetooth LE. */
     private val androidBle: AndroidBle? by lazy { AndroidBle.createOrNull(appContext) }
 
-    private val bleHeartRateSensor: BleHeartRateSensor? by lazy {
+    /** The connections to the paired devices, one per device whatever types it serves. */
+    private val sensorHub: SensorHub? by lazy {
         val ble = androidBle ?: return@lazy null
-        BleHeartRateSensor(
+        SensorHub(
             store = pairedSensorStore,
-            link = ble.newLink(),
+            newLink = ble::newLink,
             scheduler = ble.scheduler,
             canConnect = ble::canConnect,
             bluetoothOn = { ble.bluetoothOn },
@@ -109,6 +111,10 @@ class AppContainer(context: Context) {
             wallMs = System::currentTimeMillis,
             scope = applicationScope
         )
+    }
+
+    private val bleHeartRateSensor: BleHeartRateSensor? by lazy {
+        sensorHub?.let { BleHeartRateSensor(it, applicationScope) }
     }
 
     /** The paired heart-rate sensor, shared through leases by screens and the workout service. */
@@ -120,7 +126,7 @@ class AppContainer(context: Context) {
         androidBle?.let { ble ->
             BleScanner(ble, holdOff = { address ->
                 // The simulated sensor never talks to the device: the real one is not created
-                val real = if (heartRateOverride == null) bleHeartRateSensor else null
+                val real = if (heartRateOverride == null) sensorHub else null
                 real?.holdOff(address) ?: SensorLease {}
             })
         } ?: UnavailableSensorScanner

@@ -57,20 +57,25 @@ class BleHeartRateSensorTest {
         scope.cancel()
     }
 
-    private fun sensor(): BleHeartRateSensor =
-        BleHeartRateSensor(
+    /** The connections behind the sensor; every device gets [link] (one device in these tests). */
+    private lateinit var hub: SensorHub
+
+    private fun sensor(): BleHeartRateSensor {
+        hub = SensorHub(
             store = store,
-            link = link,
+            newLink = { link },
             scheduler = scheduler,
             canConnect = { permissionChecks++; permitted },
             bluetoothOn = { bluetoothOn },
             nowMs = { scheduler.nowMs },
             wallMs = { wallMs },
             scope = scope
-        ).also { s ->
+        )
+        return BleHeartRateSensor(hub, scope).also { s ->
             s.samples.onEach { samples += it }.launchIn(scope)
             s.diagnostics.onEach { diag += it }.launchIn(scope)
         }
+    }
 
     /** Acquired and set up: notifications on, battery asked. */
     private fun connected(s: BleHeartRateSensor): SensorLease {
@@ -133,15 +138,12 @@ class BleHeartRateSensorTest {
         val a = s.acquire("devices")
         val b = s.acquire("workout")
         assertEquals(1, link.drain().count { it is ConnectDirect })
-        assertEquals(2, s.leaseCount)
 
         a.release()
         a.release()
-        assertEquals(1, s.leaseCount)
         assertEquals(emptyList<LinkCommand>(), link.drain())
 
         b.release()
-        assertEquals(0, s.leaseCount)
         assertTrue(Close in link.drain())
         assertEquals(SensorLink.IDLE, s.status.value.link)
 
@@ -301,7 +303,7 @@ class BleHeartRateSensorTest {
         store.put(strap)
         val s = sensor()
         connected(s)
-        val hold = s.holdOff(addr)
+        val hold = hub.holdOff(addr)
         assertTrue(Close in link.drain())
         assertEquals(SensorLink.IDLE, s.status.value.link)
 
@@ -319,7 +321,7 @@ class BleHeartRateSensorTest {
         store.put(strap)
         val s = sensor()
         connected(s)
-        val hold = s.holdOff("11:22:33:44:55:66")
+        val hold = hub.holdOff("11:22:33:44:55:66")
         hold.release()
         assertEquals(emptyList<LinkCommand>(), link.drain())
         assertEquals(SensorLink.CONNECTED, s.status.value.link)
@@ -333,7 +335,8 @@ class BleHeartRateSensorTest {
         val chestStrap = PairedSensor(SensorType.HEART_RATE, "11:22:33:44:55:66", "Chest Strap", 3_000L, null, 50)
         store.put(chestStrap)
         val commands = link.drain()
-        assertEquals(listOf(Close, ConnectDirect(chestStrap.address)), commands.filter { it is Close || it is ConnectDirect })
+        // The old connection closes, the new device opens its own (the same fake link here)
+        assertEquals(listOf(Close, Close, ConnectDirect(chestStrap.address)), commands.filter { it is Close || it is ConnectDirect })
         assertEquals(SensorStatus(SensorLink.CONNECTING, 50, null), s.status.value)
         // From now on the link's data belongs to the new device
         link.listener!!.onBattery(10)
@@ -384,7 +387,7 @@ class BleHeartRateSensorTest {
     fun `a silent connection is logged when it is dropped`() {
         store.put(strap)
         var now = 0L
-        val s = BleHeartRateSensor(store, link, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope)
+        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
         s.diagnostics.onEach { diag += it }.launchIn(scope)
         connected(s)
         now += ConnectionMachine.SILENCE_MS
@@ -397,7 +400,7 @@ class BleHeartRateSensorTest {
     fun `after the direct attempts the auto connect is logged`() {
         store.put(strap)
         var now = 0L
-        val s = BleHeartRateSensor(store, link, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope)
+        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
         s.diagnostics.onEach { diag += it }.launchIn(scope)
         s.acquire("devices")
         repeat(4) {
@@ -410,8 +413,11 @@ class BleHeartRateSensorTest {
     }
 
     @Test
-    fun `the link is started once`() {
+    fun `a paired device gets its link started, none without one`() {
         sensor()
+        assertNull(link.listener)
+
+        store.put(strap)
         assertTrue(link.listener != null)
         assertNull(diag.firstOrNull())
     }
