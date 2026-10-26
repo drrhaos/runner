@@ -32,8 +32,17 @@ data class SensorStatus(
  * One heart-rate reading at [elapsedNanos] (`SystemClock.elapsedRealtimeNanos`, the clock of
  * location fixes). [bpm] is null when there is no usable value: no skin contact, 0 or an
  * implausible number (see [HeartRateMeasurement.toSample]).
+ *
+ * @param rrMs the packet's RR intervals that are kept, oldest first: none without skin contact,
+ *   only plausible ones ([com.runner.academy.util.RrIntervals.plausible]).
+ * @param rrDropped how many of the packet's RR intervals were not kept (for the diagnostics).
  */
-data class HeartRateSample(val elapsedNanos: Long, val bpm: Int?)
+data class HeartRateSample(
+    val elapsedNanos: Long,
+    val bpm: Int?,
+    val rrMs: List<Int> = emptyList(),
+    val rrDropped: Int = 0
+)
 
 /**
  * A sensor-link event for the diagnostics log (`{"sensor":"hr","event":..,"status":..}`).
