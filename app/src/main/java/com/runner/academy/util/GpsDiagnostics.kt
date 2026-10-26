@@ -62,7 +62,11 @@ object GpsDiagnostics {
         /** Steps/min around this fix, null when unknown. */
         val cadence: Float? = null,
         /** The heart rate given to this fix (`hr` of its point), null without a sensor or value. */
-        val heartRate: Int? = null
+        val heartRate: Int? = null,
+        /** RR intervals given to this fix's point (`rr`), null without any. */
+        val rrCount: Int? = null,
+        /** RR intervals not kept since the previous fix (no contact, implausible), null without any. */
+        val rrDropped: Int? = null
     )
 
     /** Session events; [wire] is the name stored in the file. */
@@ -166,6 +170,8 @@ object GpsDiagnostics {
         fix.steps?.let { addProperty("steps", it) }
         fix.cadence?.let { addProperty("cadence", it) }
         fix.heartRate?.let { addProperty("hr", it) }
+        fix.rrCount?.let { addProperty("rr", it) }
+        fix.rrDropped?.let { addProperty("rr_drop", it) }
     }.toString()
 
     /** The heart-rate sensor is the only one so far: [sensor] is `hr`. */
@@ -245,7 +251,9 @@ object GpsDiagnostics {
                 isMock = o.get("mock")?.asBoolean ?: false,
                 steps = o.get("steps")?.asInt,
                 cadence = o.get("cadence")?.asFloat,
-                heartRate = o.get("hr")?.asInt
+                heartRate = o.get("hr")?.asInt,
+                rrCount = o.get("rr")?.asInt,
+                rrDropped = o.get("rr_drop")?.asInt
             ),
             result = FixResult.valueOf(o.get("result").asString),
             reason = o.get("reason")?.asString

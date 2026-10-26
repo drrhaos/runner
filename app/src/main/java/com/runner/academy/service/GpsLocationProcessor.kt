@@ -6,6 +6,7 @@ import com.runner.academy.data.TrackPoint
 import com.runner.academy.data.WorkoutType
 import com.runner.academy.util.GpsFilter
 import com.runner.academy.util.HeartRates
+import com.runner.academy.util.RrIntervals
 import com.runner.academy.util.StepDistanceEstimator
 import com.runner.academy.util.TrackFilter
 import org.osmdroid.util.GeoPoint
@@ -94,6 +95,8 @@ class GpsLocationProcessor {
      *   null without a barometer. Stored on the point as it is (`baro_m`).
      * @param heartRate Heart rate at the fix's own time; null without a sensor or contact.
      *   Stored on the point (`hr`) when [HeartRates.valid].
+     * @param rr RR intervals that came since the previous fix ([HeartRateTracker.takeRr]);
+     *   stored on the raw point (`rr`), which the save path keeps them from.
      */
     fun processLocation(
         location: Location,
@@ -104,7 +107,8 @@ class GpsLocationProcessor {
         steps: Int? = null,
         cadence: Float? = null,
         baroM: Float? = null,
-        heartRate: Int? = null
+        heartRate: Int? = null,
+        rr: List<Int>? = null
     ): ProcessResult {
         val newTrackPoints = existingTrackPoints.toMutableList()
         val newTrackDataPoints = existingTrackDataPoints.toMutableList()
@@ -124,7 +128,8 @@ class GpsLocationProcessor {
             cadence = cadence,
             afterPause = if (nextFixAfterPause) true else null,
             baroM = baroM,
-            heartRate = HeartRates.valid(heartRate)
+            heartRate = HeartRates.valid(heartRate),
+            rr = rr?.ifEmpty { null }
         )
         nextFixAfterPause = false
         newRawTrackDataPoints.add(rawTrackPoint)
@@ -252,16 +257,20 @@ class GpsLocationProcessor {
         }
     }
 
+    /** Thins [raw] to every other point (gaps kept); a dropped point's RR intervals go into the next kept one. */
     fun decimateRawPointsIfNeeded(raw: MutableList<TrackPoint>) {
         while (raw.size > MAX_RAW_TRACK_POINTS) {
             val before = raw.size
             val last = raw.lastIndex
-            val newR = raw.filterIndexed { i, point ->
-                i % 2 == 0 ||
+            val rr = RrIntervals.Carry()
+            val newR = ArrayList<TrackPoint>(raw.size / 2 + 1)
+            raw.forEachIndexed { i, point ->
+                val keep = i % 2 == 0 ||
                     i == last ||
                     point.afterGap ||
                     (i + 1 <= last && raw[i + 1].afterGap)
-            }.toMutableList()
+                if (keep) newR += rr.into(point) else rr.drop(point)
+            }
             raw.clear()
             raw.addAll(newR)
             if (raw.size >= before) break

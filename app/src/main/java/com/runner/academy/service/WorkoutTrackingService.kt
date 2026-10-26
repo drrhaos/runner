@@ -418,10 +418,11 @@ class WorkoutTrackingService : Service() {
             val cadence = tracker?.cadence
             // The pressure altitude of the fix's own moment too
             val baroM = barometerTracker?.altitudeAt(location.elapsedRealtimeNanos)
-            // And the heart rate (a fix without its own monotonic time is taken as now)
-            val hr = heartRateTracker?.bpmAt(
-                location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
-            )
+            // And the heart rate (a fix without its own monotonic time is taken as now), with the
+            // RR intervals that came up to that moment
+            val fixNanos = location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
+            val hr = heartRateTracker?.bpmAt(fixNanos)
+            val rr = heartRateTracker?.takeRr(fixNanos)
 
             val result = gpsProcessor.processLocation(
                 location,
@@ -432,7 +433,8 @@ class WorkoutTrackingService : Service() {
                 steps = steps,
                 cadence = cadence,
                 baroM = baroM,
-                heartRate = hr
+                heartRate = hr,
+                rr = rr?.intervals
             )
             lastAnyFixTime = sessionClockMs()
             lastProcessedFixTimeMs = maxOf(lastProcessedFixTimeMs, location.time)
@@ -445,7 +447,9 @@ class WorkoutTrackingService : Service() {
                 reason = (result as? GpsLocationProcessor.ProcessResult.Rejected)?.reason?.name,
                 steps = steps,
                 cadence = cadence,
-                heartRate = hr
+                heartRate = hr,
+                rrCount = rr?.intervals?.size,
+                rrDropped = rr?.dropped?.takeIf { it > 0 }
             )
 
             val good = when (result) {

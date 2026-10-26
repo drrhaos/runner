@@ -262,11 +262,27 @@ object SessionReplay {
             heartRate = HeartRateTracker(hrSensor, clockNanos = { hrNowNanos }, scope = hrScope).also { it.start() }
         }
 
-        /** The sensor's sample of second [now]. */
+        /** Where the last RR beat of [SyntheticRun.rr] ended, ms. */
+        private var beatClock: Long? = null
+
+        /** The sensor's sample of second [now], with the beats that ended since the last one. */
         fun heartRateSample(now: Long, sinceStartMs: Long) {
             val script = run.hrAt ?: return
             hrNowNanos = now * NANOS_PER_MS
-            hrSensor.emit(script(sinceStartMs), atNanos = now * NANOS_PER_MS)
+            val bpm = script(sinceStartMs)
+            val rr = ArrayList<Int>()
+            if (run.rr && bpm != null) {
+                val interval = 60_000 / bpm
+                var clock = beatClock ?: now
+                while (clock + interval <= now) {
+                    clock += interval
+                    rr += interval
+                }
+                beatClock = clock
+            } else {
+                beatClock = null
+            }
+            hrSensor.emit(bpm, atNanos = now * NANOS_PER_MS, rrMs = rr)
         }
 
         /** The process dies: its tracker and lease with it. */
@@ -399,7 +415,8 @@ object SessionReplay {
                 cadence = cadence,
                 baroM = if (settings.barometerAvailable) fix.baroM else null,
                 // `updateLocation`: the value at the fix's own time (elapsedRealtime = its time here)
-                heartRate = heartRate?.bpmAt(fix.timestamp * NANOS_PER_MS)
+                heartRate = heartRate?.bpmAt(fix.timestamp * NANOS_PER_MS),
+                rr = heartRate?.takeRr(fix.timestamp * NANOS_PER_MS)?.intervals
             )
             manager.setOpenStepMeters(processor.pendingStepMeters)
             val good = when (result) {

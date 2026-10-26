@@ -160,6 +160,16 @@ class GpsDiagnosticsFormatTest {
     }
 
     @Test
+    fun fixLine_carriesTheRrCounts() {
+        val withRr = fix.copy(rrCount = 3, rrDropped = 1)
+        val line = GpsDiagnostics.fixLine(withRr, FixResult.ACCEPTED)
+
+        assertTrue(line.contains("\"rr\":3"))
+        assertTrue(line.contains("\"rr_drop\":1"))
+        assertEquals(DiagRecord.Fix(withRr, FixResult.ACCEPTED), GpsDiagnostics.parse(listOf(line)).single())
+    }
+
+    @Test
     fun sensorLine_wireFormat() {
         assertEquals(
             """{"type":"sensor","t":5,"sensor":"hr","event":"disconnected","status":133}""",

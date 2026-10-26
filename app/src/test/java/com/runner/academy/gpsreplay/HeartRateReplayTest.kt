@@ -142,4 +142,23 @@ class HeartRateReplayTest {
         assertEquals(150, saved(result).maxHeartRate)
         assertEquals(150f, assertLiveEqualsSaved(result)!!.toFloat(), 1f)
     }
+
+    @Test
+    fun `the strap's rr intervals reach the saved track, none while there is no contact`() {
+        // 150 bpm: a beat every 400 ms; contact lost 200..259 s
+        val run = trafficLight(standSec = 0) { t -> if (sec(t) in 200..259) null else 150 }.copy(rr = true)
+        val result = SessionReplay.run(run, settings)
+
+        val points = TrackDataJson.parse(result.savedWorkout.trackData)!!.points
+        val rr = points.flatMap { it.rr.orEmpty() }
+        assertTrue(rr.isNotEmpty())
+        assertTrue(rr.all { it == 400 })
+        // Every beat of the sensor's time with contact made it, near enough (the last ones after the last fix wait)
+        val start = points.first().timestamp
+        val contactSec = (points.last().timestamp - start) / 1_000.0 - 60
+        assertEquals(contactSec * 1_000 / 400, rr.size.toDouble(), 20.0)
+        val inGap = points.filter { (it.timestamp - start) / 1_000L in 202L..258L }
+        assertTrue(inGap.isNotEmpty())
+        assertTrue(inGap.all { it.rr == null })
+    }
 }

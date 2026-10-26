@@ -161,7 +161,12 @@ data class SyntheticRun(
      * like the service; null from it: a "no contact" sample. Null: no sensor at all. The raw
      * fixes carry no `hr`.
      */
-    val hrAt: ((Long) -> Int?)? = null
+    val hrAt: ((Long) -> Int?)? = null,
+    /**
+     * The sensor also sends RR intervals: beats of 60 000 / bpm ms at the script's heart rate,
+     * each sample those that ended since the last one; none while there is no contact.
+     */
+    val rr: Boolean = false
 ) {
     /**
      * A barometer read at each fix: the true altitude ([elevation]) off by [offsetM] (the

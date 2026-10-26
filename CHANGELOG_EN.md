@@ -11,6 +11,7 @@ Current release: **`v.0.1.7`**.
 - Per-point cadence of files: the GPX (`cad`) and TCX (`RunCadence`) imports read it, the GPX export writes it; the average cadence is now computed for workouts without the phone's step sensor too (FIT, GPX, TCX imports)
 - Step length of a FIT file: the average step shows in the cadence card
 - RR intervals of a FIT file (`hrv`, `beat_intervals`) are kept in the track and go into the backup
+- The heart-rate sensor's RR intervals are recorded into the track during a workout: none without skin contact or outside 300–2000 ms; the GPS diagnostics log their count and how many were dropped
 
 ## 0.1.7 — `v.0.1.7`
 
