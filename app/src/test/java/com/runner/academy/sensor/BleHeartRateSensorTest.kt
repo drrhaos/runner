@@ -65,6 +65,7 @@ class BleHeartRateSensorTest {
             store = store,
             newLink = { link },
             scheduler = scheduler,
+            adapter = FakeAdapterWatch(),
             canConnect = { permissionChecks++; permitted },
             bluetoothOn = { bluetoothOn },
             nowMs = { scheduler.nowMs },
@@ -387,7 +388,7 @@ class BleHeartRateSensorTest {
     fun `a silent connection is logged when it is dropped`() {
         store.put(strap)
         var now = 0L
-        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
+        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, FakeAdapterWatch(), { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
         s.diagnostics.onEach { diag += it }.launchIn(scope)
         connected(s)
         now += ConnectionMachine.SILENCE_MS
@@ -400,7 +401,7 @@ class BleHeartRateSensorTest {
     fun `after the direct attempts the auto connect is logged`() {
         store.put(strap)
         var now = 0L
-        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
+        val s = BleHeartRateSensor(SensorHub(store, { link }, scheduler, FakeAdapterWatch(), { true }, { true }, nowMs = { now }, wallMs = { wallMs }, scope = scope), scope)
         s.diagnostics.onEach { diag += it }.launchIn(scope)
         s.acquire("devices")
         repeat(4) {

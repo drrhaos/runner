@@ -32,11 +32,13 @@ data class DeviceDiagEvent(val types: Set<SensorType>, val event: SensorDiagEven
  * - [SensorLink.NO_PERMISSION] while `BLUETOOTH_CONNECT` (31+) is missing; checked again on
  *   every [acquire].
  * - [holdOff] keeps it off a device while the pairing probe talks to it.
+ * - The Bluetooth switch shows in the status of every type, paired or not ([adapter]).
  *
  * Everything runs on the BLE thread ([scheduler]); [acquire], [holdOff], the releases and the
  * flows may be used anywhere.
  *
  * @param newLink a fresh GATT link for a device.
+ * @param adapter the switch for the types no device is paired for (a device's link has its own).
  * @param nowMs the machines' clock (`SystemClock.elapsedRealtime`).
  * @param wallMs wall-clock time for last seen.
  */
@@ -44,6 +46,7 @@ class SensorHub(
     private val store: PairedSensorStore,
     private val newLink: () -> GattLink,
     private val scheduler: LinkScheduler,
+    adapter: AdapterStateWatch,
     private val canConnect: () -> Boolean,
     private val bluetoothOn: () -> Boolean,
     private val nowMs: () -> Long,
@@ -56,7 +59,11 @@ class SensorHub(
     private val leases = SensorType.entries.associateWith { 0 }.toMutableMap()
     private val devices = LinkedHashMap<String, Device>()
 
-    private val _status = SensorType.entries.associateWith { MutableStateFlow(SensorStatus(idleLink())) }
+    /** Until the BLE thread syncs: what the store last knew of each paired device. */
+    private val _status = SensorType.entries.associateWith { type ->
+        val paired = store.changes.value[type]
+        MutableStateFlow(SensorStatus(idleLink(), paired?.batteryPercent, paired?.lastSeenAt))
+    }
 
     private val _measurements = MutableSharedFlow<Measurement>(extraBufferCapacity = BUFFER)
 
@@ -64,6 +71,8 @@ class SensorHub(
     val measurements: SharedFlow<Measurement> = _measurements.asSharedFlow()
 
     private val _diagnostics = MutableSharedFlow<DeviceDiagEvent>(extraBufferCapacity = BUFFER)
+
+    /** The link events of every paired device, tagged with its types. */
     val diagnostics: SharedFlow<DeviceDiagEvent> = _diagnostics.asSharedFlow()
 
     fun status(type: SensorType): StateFlow<SensorStatus> = _status.getValue(type).asStateFlow()
@@ -71,6 +80,7 @@ class SensorHub(
     init {
         scheduler.post {
             permitted = canConnect()
+            adapter.start { publishAll() }
             sync(store.changes.value)
         }
         store.changes
@@ -130,9 +140,6 @@ class SensorHub(
         scheduler.post { deviceOf(type)?.readRssi() }
     }
 
-    /** The name of the open connection of [type]'s device, null when unknown. */
-    fun deviceName(type: SensorType): String? = deviceOf(type)?.link?.deviceName
-
     private fun deviceOf(type: SensorType): Device? = devices.values.firstOrNull { type in it.types }
 
     private fun idleLink(): SensorLink = if (bluetoothOn()) SensorLink.IDLE else SensorLink.BLUETOOTH_OFF
@@ -190,27 +197,32 @@ class SensorHub(
             syncLease()
         }
 
+        /** Reconnects for [newTypes], or closes first when none of them is leased. */
         fun retype(newTypes: Set<SensorType>) {
-            if (newTypes != types) feed(LinkEvent.TypesChanged(newTypes))
+            if (newTypes == types) return
+            if (!wants(newTypes)) setAcquired(false)
+            feed(LinkEvent.TypesChanged(newTypes))
+            syncLease()
         }
 
         fun dispose() {
-            if (machineAcquired) {
-                machineAcquired = false
-                feed(LinkEvent.Released)
-            }
+            setAcquired(false)
             saveSeen()
             link.stop()
         }
 
         fun syncLease() {
-            val wanted = types.sumOf { leases.getValue(it) } > 0 && permitted && holds == 0
-            if (wanted != machineAcquired) {
-                machineAcquired = wanted
-                feed(if (wanted) LinkEvent.Acquired else LinkEvent.Released)
-            } else {
-                publishAll()
-            }
+            if (!setAcquired(wants(types))) publishAll()
+        }
+
+        private fun wants(of: Set<SensorType>): Boolean = of.sumOf { leases.getValue(it) } > 0 && permitted && holds == 0
+
+        /** Tells the machine when [wanted] changes; false: it had it already. */
+        private fun setAcquired(wanted: Boolean): Boolean {
+            if (wanted == machineAcquired) return false
+            machineAcquired = wanted
+            feed(if (wanted) LinkEvent.Acquired else LinkEvent.Released)
+            return true
         }
 
         fun readRssi() {
@@ -223,18 +235,22 @@ class SensorHub(
             lastSeenAt = lastSeenAt
         )
 
+        /** Still this address's device: a disposed one's late callbacks are dropped. */
+        private val live: Boolean get() = devices[address] === this
+
         override fun onEvent(event: LinkEvent) {
-            if (devices[address] === this) feed(event)
+            if (live) feed(event)
         }
 
         override fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long) {
+            if (!live) return
             seen(save = false)
             if (type in types) _measurements.tryEmit(Measurement(type, value, elapsedNanos))
             publishAll()
         }
 
         override fun onBattery(percent: Int?) {
-            if (percent == null) return
+            if (percent == null || !live) return
             batteryPercent = percent
             diag(Kind.BATTERY, percent)
             seen(save = true)
@@ -242,11 +258,11 @@ class SensorHub(
         }
 
         override fun onGattError(status: Int?) {
-            diag(Kind.GATT_ERROR, status)
+            if (live) diag(Kind.GATT_ERROR, status)
         }
 
         override fun onRssi(dbm: Int) {
-            diag(Kind.RSSI, dbm)
+            if (live) diag(Kind.RSSI, dbm)
         }
 
         private fun feed(event: LinkEvent) {

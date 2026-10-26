@@ -33,6 +33,8 @@ class SensorHubTest {
     private val links = mutableListOf<FakeGattLink>()
     private val scheduler = FakeLinkScheduler()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val adapter = FakeAdapterWatch()
+    private var bluetoothOn = true
     private val measurements = mutableListOf<Measurement>()
     private val diag = mutableListOf<DeviceDiagEvent>()
 
@@ -55,8 +57,9 @@ class SensorHubTest {
         store = store,
         newLink = { FakeGattLink().also { links += it } },
         scheduler = scheduler,
+        adapter = adapter,
         canConnect = { true },
-        bluetoothOn = { true },
+        bluetoothOn = { bluetoothOn },
         nowMs = { scheduler.nowMs },
         wallMs = { 1_700_000_000_000L },
         scope = scope
@@ -186,5 +189,64 @@ class SensorHubTest {
 
         hold.release()
         assertEquals(1, links.single().drain().count { it is ConnectDirect })
+    }
+
+    @Test
+    fun `a leased type moved onto another device connects it and closes the old one`() {
+        store.put(paired(SensorType.HEART_RATE))
+        store.put(paired(SensorType.FOOT_POD, other))
+        val hub = hub()
+        hub.acquire(SensorType.FOOT_POD, "workout")
+        val (first, second) = links
+        assertEquals(0, first.drain().count { it is ConnectDirect })
+        assertEquals(1, second.drain().count { it is ConnectDirect })
+
+        store.put(paired(SensorType.FOOT_POD))
+
+        assertTrue(second.stopped)
+        assertEquals(1, first.drain().count { it is ConnectDirect })
+    }
+
+    @Test
+    fun `a device that loses its leased type closes`() {
+        store.put(paired(SensorType.HEART_RATE))
+        store.put(paired(SensorType.FOOT_POD))
+        val hub = hub()
+        hub.acquire(SensorType.FOOT_POD, "workout")
+        val link = links.single()
+        setUp(link, both)
+        link.drain()
+
+        store.put(paired(SensorType.FOOT_POD, other))
+
+        val commands = link.drain()
+        assertTrue(Close in commands)
+        assertFalse(commands.any { it is ConnectDirect })
+        assertEquals(1, links.last().drain().count { it is ConnectDirect })
+    }
+
+    @Test
+    fun `with nothing paired the status follows the bluetooth switch`() {
+        val hub = hub()
+        assertTrue(adapter.watching)
+
+        bluetoothOn = false
+        adapter.emit(BluetoothStates.STATE_TURNING_OFF)
+        assertEquals(SensorLink.BLUETOOTH_OFF, hub.status(SensorType.HEART_RATE).value.link)
+
+        bluetoothOn = true
+        adapter.emit(BluetoothStates.STATE_ON)
+        assertEquals(SensorLink.IDLE, hub.status(SensorType.HEART_RATE).value.link)
+    }
+
+    @Test
+    fun `the stored battery and last seen show before the BLE thread gets to them`() {
+        store.put(paired(SensorType.HEART_RATE).copy(lastSeenAt = 5_000L))
+        scheduler.hold()
+
+        val status = hub().status(SensorType.HEART_RATE).value
+
+        assertEquals(80, status.batteryPercent)
+        assertEquals(5_000L, status.lastSeenAt)
     }
 }

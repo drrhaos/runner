@@ -105,6 +105,7 @@ class AppContainer(context: Context) {
             store = pairedSensorStore,
             newLink = ble::newLink,
             scheduler = ble.scheduler,
+            adapter = ble.adapterWatch(),
             canConnect = ble::canConnect,
             bluetoothOn = { ble.bluetoothOn },
             nowMs = SystemClock::elapsedRealtime,
