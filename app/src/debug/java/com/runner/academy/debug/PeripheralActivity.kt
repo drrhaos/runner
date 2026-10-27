@@ -28,6 +28,7 @@ class PeripheralActivity : AppCompatActivity() {
     private lateinit var scenarios: RadioGroup
     private lateinit var toggle: Button
     private lateinit var status: TextView
+    private val scenarioIds = linkedMapOf<Int, PeripheralScenario>()
 
     private val permissions =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -52,13 +53,15 @@ class PeripheralActivity : AppCompatActivity() {
         scenarios = findViewById(R.id.peripheral_scenarios)
         toggle = findViewById(R.id.peripheral_toggle)
         status = findViewById(R.id.peripheral_status)
-        PeripheralScenario.entries.forEachIndexed { i, scenario ->
-            scenarios.addView(RadioButton(this).apply {
-                id = SCENARIO_ID_BASE + i
+        for (scenario in PeripheralScenario.entries) {
+            val button = RadioButton(this).apply {
+                id = android.view.View.generateViewId()
                 setText(label(scenario))
-            })
+            }
+            scenarioIds[button.id] = scenario
+            scenarios.addView(button)
         }
-        scenarios.check(SCENARIO_ID_BASE)
+        scenarios.check(scenarioIds.keys.first())
         peripheral = GattPeripheral(this, ::show)
         toggle.setOnClickListener { if (peripheral.running) peripheral.stop() else startWithPermissions() }
         show(GattPeripheral.Status(running = false, advertising = false, clients = 0))
@@ -75,7 +78,7 @@ class PeripheralActivity : AppCompatActivity() {
     }
 
     private fun start() {
-        val scenario = PeripheralScenario.entries[scenarios.checkedRadioButtonId - SCENARIO_ID_BASE]
+        val scenario = scenarioIds[scenarios.checkedRadioButtonId] ?: return
         if (!peripheral.start(scenario)) status.setText(R.string.debug_peripheral_unavailable)
     }
 
@@ -84,6 +87,7 @@ class PeripheralActivity : AppCompatActivity() {
         for (i in 0 until scenarios.childCount) scenarios.getChildAt(i).isEnabled = !s.running
         if (s.running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         status.text = when {
+            !s.running && s.error == GattPeripheral.SERVICE_FAILED -> getString(R.string.debug_peripheral_service_failed)
             !s.running -> getString(R.string.debug_peripheral_stopped)
             s.error != null -> getString(R.string.debug_peripheral_advertise_failed, s.error)
             else -> getString(
@@ -101,9 +105,5 @@ class PeripheralActivity : AppCompatActivity() {
         PeripheralScenario.DROPOUTS -> R.string.debug_peripheral_dropouts
         PeripheralScenario.HEART_RATE_ONLY -> R.string.debug_peripheral_heart_rate_only
         PeripheralScenario.FOOT_POD_ONLY -> R.string.debug_peripheral_foot_pod_only
-    }
-
-    private companion object {
-        const val SCENARIO_ID_BASE = 1000
     }
 }

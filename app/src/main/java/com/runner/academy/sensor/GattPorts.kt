@@ -22,6 +22,8 @@ data class GattCharacteristic(val service: UUID, val uuid: UUID) {
     companion object {
         val HEART_RATE_MEASUREMENT = GattCharacteristic(GattUuids.HEART_RATE_SERVICE, GattUuids.uuid16(0x2A37))
         val RSC_MEASUREMENT = GattCharacteristic(GattUuids.RUNNING_SPEED_CADENCE_SERVICE, GattUuids.uuid16(0x2A53))
+        val RSC_FEATURE = GattCharacteristic(GattUuids.RUNNING_SPEED_CADENCE_SERVICE, GattUuids.uuid16(0x2A54))
+        val SC_CONTROL_POINT = GattCharacteristic(GattUuids.RUNNING_SPEED_CADENCE_SERVICE, GattUuids.uuid16(0x2A55))
         val BATTERY_LEVEL = GattCharacteristic(GattUuids.BATTERY_SERVICE, GattUuids.uuid16(0x2A19))
     }
 }

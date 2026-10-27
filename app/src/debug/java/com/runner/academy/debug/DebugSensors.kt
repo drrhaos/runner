@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 object DebugSensors {
 
     const val PREFS_NAME = "debug"
+    /** Named when it was the heart rate alone; now the whole simulated device. */
     private const val KEY_SIMULATED_HR = "simulated_hr"
 
     /** A made-up address: nothing ever connects to it. */
@@ -45,7 +46,7 @@ object DebugSensors {
         return SensorOverride(
             heartRate = device.heartRate,
             footPod = device.footPod,
-            pairing = listOf(SensorType.HEART_RATE, SensorType.FOOT_POD).associateWith { type ->
+            pairing = SensorType.entries.associateWith { type ->
                 PairedSensor(type, SIMULATED_ADDRESS, name, pairedAt = 0L, lastSeenAt = null, batteryPercent = null)
             }
         )

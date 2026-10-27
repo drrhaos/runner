@@ -11,8 +11,7 @@
         <activity
             android:name="com.runner.academy.debug.PeripheralActivity"
             android:exported="false"
-            android:label="@string/debug_peripheral_title"
-            android:screenOrientation="portrait" />
+            android:label="@string/debug_peripheral_title" />
     </application>
 
 </manifest>

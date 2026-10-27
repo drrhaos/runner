@@ -21,23 +21,31 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import com.runner.academy.sensor.GattCharacteristic
 import com.runner.academy.sensor.GattUuids
-import com.runner.academy.sensor.SensorType
 import java.util.UUID
 
 /**
  * The debug build's peripheral simulator, for checking the sensors against a second phone: a
  * GATT server with the services of a [PeripheralScenario] (Heart Rate, Running Speed and
- * Cadence) and Battery, advertising them and notifying [PeripheralScript]'s packets to the
- * clients that subscribed, once a second.
+ * Cadence) and Battery, advertising them and notifying [PeripheralScript]'s packets once a
+ * second to the clients that subscribed.
  *
- * Everything runs on the main thread; the server's callbacks are posted to it. The caller
- * holds `BLUETOOTH_ADVERTISE` and `BLUETOOTH_CONNECT` (31+).
+ * - All state lives on the main thread: every server callback is posted to it and answered there.
+ * - Notifications go one at a time, the next after `onNotificationSent`.
+ * - Advertising runs from start to stop: the phone advertises from a random address that may
+ *   change when advertising restarts, so a [PeripheralScenario.DROPOUTS] break drops and refuses
+ *   connections instead (the other phone can reconnect to the same address after it).
+ * - The SC Control Point is there because the profile asks for it with Total Distance; it
+ *   answers every request "not supported".
+ *
+ * The caller holds `BLUETOOTH_ADVERTISE` and `BLUETOOTH_CONNECT` (31+).
  */
 @SuppressLint("MissingPermission")
 class GattPeripheral(private val context: Context, private val onStatus: (Status) -> Unit) {
 
-    /** @param error the `AdvertiseCallback` error code when advertising could not start. */
+    /** @param error why it stopped or could not advertise: an `AdvertiseCallback` code, or [SERVICE_FAILED]. */
     data class Status(val running: Boolean, val advertising: Boolean, val clients: Int, val error: Int? = null)
+
+    private class Notification(val device: BluetoothDevice, val characteristic: BluetoothGattCharacteristic, val value: ByteArray, val indicate: Boolean)
 
     private val manager = context.getSystemService(BluetoothManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -46,14 +54,18 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
     private var scenario = PeripheralScenario.STEADY
     private var script = PeripheralScript(scenario)
     private var startedAt = 0L
-    private val pending = ArrayDeque<BluetoothGattService>()
+    private val pendingServices = ArrayDeque<BluetoothGattService>()
     private val clients = linkedSetOf<BluetoothDevice>()
+
+    /** CCCD on, by characteristic. */
     private val subscribed = mutableMapOf<UUID, MutableSet<BluetoothDevice>>()
+    private val outbox = ArrayDeque<Notification>()
+    private var sending = false
     private var advertising = false
+    private var error: Int? = null
 
     /** False through a [PeripheralScenario.DROPOUTS] break. */
     private var online = true
-    private var advertiseError: Int? = null
 
     val running: Boolean get() = server != null
 
@@ -65,8 +77,9 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
         this.scenario = scenario
         script = PeripheralScript(scenario)
         online = true
-        pending += services(scenario.types)
-        opened.addService(pending.removeFirst())
+        error = null
+        pendingServices += services()
+        opened.addService(pendingServices.removeFirst())
         publish()
         return true
     }
@@ -79,37 +92,40 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
             s.close()
         }
         server = null
-        pending.clear()
+        pendingServices.clear()
         clients.clear()
         subscribed.clear()
-        advertiseError = null
+        outbox.clear()
+        sending = false
         publish()
     }
 
-    private fun services(types: Set<SensorType>): List<BluetoothGattService> = buildList {
-        if (SensorType.HEART_RATE in types) {
-            add(service(GattUuids.HEART_RATE_SERVICE, notifying(GattCharacteristic.HEART_RATE_MEASUREMENT.uuid)))
+    private fun services(): List<BluetoothGattService> = buildList {
+        for (type in scenario.types) {
+            val characteristics = mutableListOf(notifying(type.measurement.uuid))
+            if (type.measurement == GattCharacteristic.RSC_MEASUREMENT) {
+                characteristics += readable(GattCharacteristic.RSC_FEATURE.uuid)
+                characteristics += controlPoint()
+            }
+            add(service(type.measurement.service, characteristics))
         }
-        if (SensorType.FOOT_POD in types) {
-            add(service(GattUuids.RUNNING_SPEED_CADENCE_SERVICE, notifying(GattCharacteristic.RSC_MEASUREMENT.uuid), readable(RSC_FEATURE)))
-        }
-        add(service(GattUuids.BATTERY_SERVICE, notifying(GattCharacteristic.BATTERY_LEVEL.uuid, readable = true)))
+        add(service(GattUuids.BATTERY_SERVICE, listOf(readable(GattCharacteristic.BATTERY_LEVEL.uuid))))
     }
 
-    private fun service(uuid: UUID, vararg characteristics: BluetoothGattCharacteristic) =
+    private fun service(uuid: UUID, characteristics: List<BluetoothGattCharacteristic>) =
         BluetoothGattService(uuid, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply { characteristics.forEach(::addCharacteristic) }
 
-    private fun notifying(uuid: UUID, readable: Boolean = false): BluetoothGattCharacteristic {
-        val properties = BluetoothGattCharacteristic.PROPERTY_NOTIFY or if (readable) BluetoothGattCharacteristic.PROPERTY_READ else 0
-        val permissions = if (readable) BluetoothGattCharacteristic.PERMISSION_READ else 0
-        return BluetoothGattCharacteristic(uuid, properties, permissions).apply {
-            addDescriptor(
-                BluetoothGattDescriptor(
-                    GattUuids.CCCD,
-                    BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE
-                )
-            )
-        }
+    private fun notifying(uuid: UUID) =
+        BluetoothGattCharacteristic(uuid, BluetoothGattCharacteristic.PROPERTY_NOTIFY, 0).withCccd()
+
+    private fun controlPoint() = BluetoothGattCharacteristic(
+        GattCharacteristic.SC_CONTROL_POINT.uuid,
+        BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_INDICATE,
+        BluetoothGattCharacteristic.PERMISSION_WRITE
+    ).withCccd()
+
+    private fun BluetoothGattCharacteristic.withCccd() = apply {
+        addDescriptor(BluetoothGattDescriptor(GattUuids.CCCD, BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE))
     }
 
     private fun readable(uuid: UUID) =
@@ -117,45 +133,40 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
 
     private val callback = object : BluetoothGattServerCallback() {
         override fun onServiceAdded(status: Int, service: BluetoothGattService) {
-            handler.post {
-                val s = server ?: return@post
-                val next = pending.removeFirstOrNull()
-                when {
-                    next != null -> s.addService(next)
-                    else -> {
-                        startedAt = SystemClock.elapsedRealtime()
-                        startAdvertising()
-                        tick()
-                    }
-                }
-            }
+            handler.post { onAdded(status) }
         }
 
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-            handler.post {
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    clients += device
-                } else {
-                    clients -= device
-                    subscribed.values.forEach { it -= device }
-                }
-                publish()
-            }
+            handler.post { onConnection(device, newState == BluetoothProfile.STATE_CONNECTED) }
         }
 
         override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
             val value = when (characteristic.uuid) {
-                GattCharacteristic.BATTERY_LEVEL.uuid -> byteArrayOf(BATTERY_PERCENT.toByte())
-                // Stride and total distance supported
-                RSC_FEATURE -> byteArrayOf(0x03, 0x00)
+                GattCharacteristic.BATTERY_LEVEL.uuid -> byteArrayOf(SimulatedRunScenario.BATTERY_PERCENT.toByte())
+                GattCharacteristic.RSC_FEATURE.uuid -> RSC_FEATURES
                 else -> null
             }
-            respond(device, requestId, offset, value)
+            handler.post { respond(device, requestId, offset, value) }
+        }
+
+        override fun onCharacteristicWriteRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            characteristic: BluetoothGattCharacteristic,
+            preparedWrite: Boolean,
+            responseNeeded: Boolean,
+            offset: Int,
+            value: ByteArray?
+        ) {
+            handler.post { onControlPoint(device, requestId, characteristic, preparedWrite, responseNeeded, value) }
         }
 
         override fun onDescriptorReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, descriptor: BluetoothGattDescriptor) {
-            val on = subscribed[descriptor.characteristic.uuid]?.contains(device) == true
-            respond(device, requestId, offset, if (on) NOTIFY_ON else NOTIFY_OFF)
+            val uuid = descriptor.characteristic.uuid
+            handler.post {
+                val on = subscribed[uuid]?.contains(device) == true
+                respond(device, requestId, offset, if (on) CCCD_ON else CCCD_OFF)
+            }
         }
 
         override fun onDescriptorWriteRequest(
@@ -168,12 +179,80 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
             value: ByteArray?
         ) {
             val uuid = descriptor.characteristic.uuid
-            val on = value != null && value.isNotEmpty() && value[0].toInt() and 0x01 != 0
+            handler.post { onCccd(device, requestId, uuid, preparedWrite, responseNeeded, value) }
+        }
+
+        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
             handler.post {
-                val devices = subscribed.getOrPut(uuid) { mutableSetOf() }
-                if (on) devices += device else devices -= device
+                sending = false
+                sendNext()
             }
-            if (responseNeeded) server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+        }
+    }
+
+    private fun onAdded(status: Int) {
+        val s = server ?: return
+        if (status != BluetoothGatt.GATT_SUCCESS) {
+            stop()
+            error = SERVICE_FAILED
+            publish()
+            return
+        }
+        val next = pendingServices.removeFirstOrNull()
+        if (next != null) {
+            s.addService(next)
+            return
+        }
+        startedAt = SystemClock.elapsedRealtime()
+        startAdvertising()
+        tick()
+    }
+
+    private fun onConnection(device: BluetoothDevice, connected: Boolean) {
+        val s = server ?: return
+        when {
+            connected && !online -> s.cancelConnection(device)
+            connected -> clients += device
+            else -> {
+                clients -= device
+                subscribed.values.forEach { it -= device }
+                outbox.removeAll { it.device == device }
+            }
+        }
+        publish()
+    }
+
+    private fun onCccd(device: BluetoothDevice, requestId: Int, uuid: UUID, prepared: Boolean, responseNeeded: Boolean, value: ByteArray?) {
+        val s = server ?: return
+        if (prepared) {
+            if (responseNeeded) s.sendResponse(device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, 0, null)
+            return
+        }
+        // Bit 0 notifications, bit 1 indications
+        val on = value != null && value.isNotEmpty() && value[0].toInt() and 0x03 != 0
+        val devices = subscribed.getOrPut(uuid) { mutableSetOf() }
+        if (on) devices += device else devices -= device
+        if (responseNeeded) s.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, value)
+    }
+
+    /** Every SC Control Point request is answered "op code not supported" (by indication). */
+    private fun onControlPoint(
+        device: BluetoothDevice,
+        requestId: Int,
+        characteristic: BluetoothGattCharacteristic,
+        prepared: Boolean,
+        responseNeeded: Boolean,
+        value: ByteArray?
+    ) {
+        val s = server ?: return
+        if (prepared || characteristic.uuid != GattCharacteristic.SC_CONTROL_POINT.uuid || value == null || value.isEmpty()) {
+            if (responseNeeded) s.sendResponse(device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, 0, null)
+            return
+        }
+        if (responseNeeded) s.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+        if (subscribed[characteristic.uuid]?.contains(device) == true) {
+            outbox += Notification(device, characteristic, byteArrayOf(CONTROL_POINT_RESPONSE, value[0], OP_CODE_NOT_SUPPORTED), indicate = true)
+            sendNext()
         }
     }
 
@@ -190,30 +269,35 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
         val tick = script.at(SystemClock.elapsedRealtime() - startedAt)
         if (tick.online != online) {
             online = tick.online
-            if (online) startAdvertising() else goOffline()
+            if (!online) server?.let { s -> clients.toList().forEach { s.cancelConnection(it) } }
+            publish()
         }
-        tick.heartRate?.let { notify(GattCharacteristic.HEART_RATE_MEASUREMENT, it) }
-        tick.rsc?.let { notify(GattCharacteristic.RSC_MEASUREMENT, it) }
+        tick.heartRate?.let { queue(GattCharacteristic.HEART_RATE_MEASUREMENT, it) }
+        tick.rsc?.let { queue(GattCharacteristic.RSC_MEASUREMENT, it) }
+        sendNext()
         handler.postDelayed(::tick, TICK_MS)
     }
 
-    private fun goOffline() {
-        stopAdvertising()
-        server?.let { s -> clients.toList().forEach { s.cancelConnection(it) } }
-        publish()
+    private fun queue(target: GattCharacteristic, value: ByteArray) {
+        val characteristic = server?.getService(target.service)?.getCharacteristic(target.uuid) ?: return
+        // A client that cannot keep up gets the newest packets, not a growing backlog
+        if (outbox.size > MAX_OUTBOX) outbox.removeFirst()
+        subscribed[target.uuid].orEmpty().forEach { outbox += Notification(it, characteristic, value, indicate = false) }
     }
 
     @Suppress("DEPRECATION")
-    private fun notify(target: GattCharacteristic, value: ByteArray) {
+    private fun sendNext() {
         val s = server ?: return
-        val characteristic = s.getService(target.service)?.getCharacteristic(target.uuid) ?: return
-        for (device in subscribed[target.uuid].orEmpty().toList()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                s.notifyCharacteristicChanged(device, characteristic, false, value)
+        while (!sending) {
+            val n = outbox.removeFirstOrNull() ?: return
+            val started = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                s.notifyCharacteristicChanged(n.device, n.characteristic, n.indicate, n.value) == BluetoothGatt.GATT_SUCCESS
             } else {
-                characteristic.value = value
-                s.notifyCharacteristicChanged(device, characteristic, false)
+                n.characteristic.value = n.value
+                s.notifyCharacteristicChanged(n.device, n.characteristic, n.indicate)
             }
+            // Not started: dropped, like a packet the radio lost
+            sending = started
         }
     }
 
@@ -225,17 +309,15 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
             .setConnectable(true)
             .build()
         val data = AdvertiseData.Builder().apply {
-            if (SensorType.HEART_RATE in scenario.types) addServiceUuid(ParcelUuid(GattUuids.HEART_RATE_SERVICE))
-            if (SensorType.FOOT_POD in scenario.types) addServiceUuid(ParcelUuid(GattUuids.RUNNING_SPEED_CADENCE_SERVICE))
+            scenario.types.forEach { addServiceUuid(ParcelUuid(it.measurement.service)) }
         }.build()
-        val response = AdvertiseData.Builder().setIncludeDeviceName(true).build()
+        // A long phone name does not fit the 31-byte scan response: then none
+        val nameFits = (manager.adapter?.name?.toByteArray()?.size ?: Int.MAX_VALUE) <= MAX_NAME_BYTES
+        val response = AdvertiseData.Builder().setIncludeDeviceName(nameFits).build()
         advertiser.startAdvertising(settings, data, response, advertiseCallback)
-        advertising = true
-        publish()
     }
 
     private fun stopAdvertising() {
-        if (!advertising) return
         manager?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
         advertising = false
     }
@@ -243,7 +325,9 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
     private val advertiseCallback = object : AdvertiseCallback() {
         override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
             handler.post {
-                advertiseError = null
+                if (server == null) return@post
+                advertising = true
+                error = null
                 publish()
             }
         }
@@ -251,21 +335,30 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
         override fun onStartFailure(errorCode: Int) {
             handler.post {
                 advertising = false
-                advertiseError = errorCode
+                error = errorCode
                 publish()
             }
         }
     }
 
     private fun publish() {
-        onStatus(Status(running, advertising, clients.size, advertiseError))
+        onStatus(Status(running, advertising && online, clients.size, error))
     }
 
-    private companion object {
-        val RSC_FEATURE: UUID = GattUuids.uuid16(0x2A54)
-        val NOTIFY_ON = byteArrayOf(0x01, 0x00)
-        val NOTIFY_OFF = byteArrayOf(0x00, 0x00)
-        const val BATTERY_PERCENT = 87
-        const val TICK_MS = 1_000L
+    companion object {
+        /** [Status.error] when the stack refused a service. */
+        const val SERVICE_FAILED = -1
+
+        /** Stride, total distance and walking/running status supported. */
+        private val RSC_FEATURES = byteArrayOf(0x07, 0x00)
+        private val CCCD_ON = byteArrayOf(0x01, 0x00)
+        private val CCCD_OFF = byteArrayOf(0x00, 0x00)
+        private const val CONTROL_POINT_RESPONSE: Byte = 0x10
+        private const val OP_CODE_NOT_SUPPORTED: Byte = 0x02
+        private const val TICK_MS = 1_000L
+        private const val MAX_OUTBOX = 16
+
+        /** The 31-byte scan response less the name field's length and type bytes. */
+        private const val MAX_NAME_BYTES = 29
     }
 }

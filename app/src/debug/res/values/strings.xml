@@ -6,7 +6,7 @@
     <string name="debug_peripheral">Sensor simulator for another phone</string>
     <string name="debug_peripheral_hint_short">This phone advertises as a heart rate monitor and foot pod</string>
     <string name="debug_peripheral_title">Sensor simulator</string>
-    <string name="debug_peripheral_hint">This phone becomes a sensor: pair it from the app on another phone. Heart rate with RR intervals, a foot pod and a battery, while this screen is open.</string>
+    <string name="debug_peripheral_hint">This phone becomes a sensor: pair it from the app on another phone. Heart rate with RR intervals, a foot pod and a battery, while this screen is open. Pair again after each start: the phone advertises from a new address.</string>
     <string name="debug_peripheral_steady">Steady run</string>
     <string name="debug_peripheral_one_foot">Cadence of one foot (half)</string>
     <string name="debug_peripheral_no_contact">No skin contact 15 s a minute</string>
@@ -22,4 +22,5 @@
     <string name="debug_peripheral_advertise_failed">Advertising failed (error %1$d)</string>
     <string name="debug_peripheral_no_permission">Nearby devices permission is needed</string>
     <string name="debug_peripheral_unavailable">Bluetooth is off or not available</string>
+    <string name="debug_peripheral_service_failed">The phone refused a GATT service</string>
 </resources>

@@ -42,11 +42,16 @@ object SimulatedRunScenario {
     /** The uncalibrated pod's speed over the true one. */
     const val POD_SPEED_ERROR = 0.95
 
+    const val BATTERY_PERCENT = 87
+
     /** Two waves a cycle. */
     private const val SINE_PERIOD_MS = 120_000.0
 
     /** The pod's reading: steps per minute, metres per step. */
-    data class Pod(val trueSpeedMps: Double, val cadence: Int, val stepM: Double)
+    data class Pod(val trueSpeedMps: Double, val cadence: Int, val stepM: Double) {
+        /** What the uncalibrated pod sends. */
+        val podSpeedMps: Double get() = trueSpeedMps * POD_SPEED_ERROR
+    }
 
     /**
      * @param bpm null with a heart-rate sample is "no contact".
@@ -90,13 +95,13 @@ class SimulatedDevice(
     private val wallMs: () -> Long = System::currentTimeMillis
 ) {
 
-    private val _status = MutableStateFlow(SensorStatus(SensorLink.IDLE, BATTERY))
+    private val _status = MutableStateFlow(SensorStatus(SensorLink.IDLE, SimulatedRunScenario.BATTERY_PERCENT))
 
     private inner class Feed<T> : SensorFeed<T> {
         override val status: StateFlow<SensorStatus> = _status.asStateFlow()
 
-        val emit = MutableSharedFlow<T>(extraBufferCapacity = BUFFER)
-        override val samples: SharedFlow<T> = emit.asSharedFlow()
+        val out = MutableSharedFlow<T>(extraBufferCapacity = BUFFER)
+        override val samples: SharedFlow<T> = out.asSharedFlow()
 
         override val diagnostics: SharedFlow<SensorDiagEvent> = MutableSharedFlow<SensorDiagEvent>().asSharedFlow()
 
@@ -131,28 +136,35 @@ class SimulatedDevice(
         if (--leases > 0) return
         playing?.cancel()
         playing = null
-        _status.value = SensorStatus(SensorLink.IDLE, BATTERY, _status.value.lastSeenAt)
+        _status.value = SensorStatus(SensorLink.IDLE, SimulatedRunScenario.BATTERY_PERCENT, _status.value.lastSeenAt)
     }
 
     private fun play() {
         val zero = startedAt ?: clockNanos().also { startedAt = it }
         playing = scope.launch {
             while (isActive) {
-                val now = clockNanos()
-                val tMs = (now - zero) / 1_000_000L
-                val step = SimulatedRunScenario.at(tMs)
-                val sent = step.heartSample || step.pod != null
-                _status.value = SensorStatus(step.link, BATTERY, if (sent) wallMs() else _status.value.lastSeenAt)
-                if (step.heartSample) heartFeed.emit.tryEmit(HeartRateSample(now, step.bpm, rrMs = beats.beatsUntil(tMs, step.bpm)))
-                step.pod?.let { podFeed.emit.tryEmit(podSample(now, it)) }
+                // Under the lease lock: a tick racing the last release must not write after IDLE
+                synchronized(this@SimulatedDevice) {
+                    if (isActive) tick(zero)
+                }
                 delay(TICK_MS)
             }
         }
     }
 
+    private fun tick(zero: Long) {
+        val now = clockNanos()
+        val tMs = (now - zero) / 1_000_000L
+        val step = SimulatedRunScenario.at(tMs)
+        val sent = step.heartSample || step.pod != null
+        _status.value = SensorStatus(step.link, SimulatedRunScenario.BATTERY_PERCENT, if (sent) wallMs() else _status.value.lastSeenAt)
+        if (step.heartSample) heartFeed.out.tryEmit(HeartRateSample(now, step.bpm, rrMs = beats.beatsUntil(tMs, step.bpm)))
+        step.pod?.let { podFeed.out.tryEmit(podSample(now, it)) }
+    }
+
     private fun podSample(now: Long, pod: SimulatedRunScenario.Pod) = FootPodSample(
         elapsedNanos = now,
-        speedMps = pod.trueSpeedMps * SimulatedRunScenario.POD_SPEED_ERROR,
+        speedMps = pod.podSpeedMps,
         cadence = pod.cadence,
         stepM = pod.stepM,
         running = true
@@ -160,7 +172,6 @@ class SimulatedDevice(
 
     private companion object {
         const val TICK_MS = 1_000L
-        const val BATTERY = 87
         const val BUFFER = 64
     }
 }
