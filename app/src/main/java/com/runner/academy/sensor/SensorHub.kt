@@ -229,10 +229,14 @@ class SensorHub(
             if (machine.link == SensorLink.CONNECTED) link.readRssi()
         }
 
-        /** A type left out of the connection ([ConnectionMachine.notifying]) is still connecting. */
+        /**
+         * Of a connected device: a type it does not have is idle, one whose notifications did not
+         * turn on ([ConnectionMachine.notifying]) is still connecting.
+         */
         fun status(type: SensorType): SensorStatus = SensorStatus(
             link = when {
                 !permitted -> SensorLink.NO_PERMISSION
+                machine.link == SensorLink.CONNECTED && type in machine.absent -> SensorLink.IDLE
                 machine.link == SensorLink.CONNECTED && type !in machine.notifying -> SensorLink.CONNECTING
                 else -> machine.link
             },

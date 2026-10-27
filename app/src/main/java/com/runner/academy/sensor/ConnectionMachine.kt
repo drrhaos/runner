@@ -127,6 +127,11 @@ class ConnectionMachine(
     /** The types whose notifications are on in the current connection. */
     val notifying: Set<SensorType> get() = _notifying
 
+    private val _absent = mutableSetOf<SensorType>()
+
+    /** Of [types], those the current connection's device turned out not to have. */
+    val absent: Set<SensorType> get() = _absent
+
     private var btOn = bluetoothOn
     private var acquired = false
     private var phase = Phase.IDLE
@@ -182,6 +187,7 @@ class ConnectionMachine(
                 cancelAll(out)
                 phase = Phase.SETUP
                 _notifying.clear()
+                _absent.clear()
                 lastActivityMs = nowMs
                 out += LinkCommand.Discover
                 schedule(out, LinkTimer.SILENCE, SILENCE_MS)
@@ -189,6 +195,7 @@ class ConnectionMachine(
             is LinkEvent.ServicesOk -> if (phase == Phase.SETUP) {
                 // In the order of the types: the queue turns them on one at a time
                 val subscribe = SensorType.entries.filter { it in types && it in event.found }
+                _absent += types - event.found
                 if (subscribe.isEmpty()) {
                     failure = LinkFailure.NO_SERVICE
                     stop(out)

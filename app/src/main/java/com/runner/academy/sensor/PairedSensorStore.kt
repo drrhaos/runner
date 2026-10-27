@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.update
  * @param pairedAt wall-clock time of pairing.
  * @param lastSeenAt wall-clock time of the last data from the device, null until data first came.
  * @param cadenceDoubled a foot pod's cadence counts strides of one foot and is doubled into
- *   steps; null until known (taken as steps). See [com.runner.academy.util.CadenceNormalizer].
+ *   steps; null until known (taken as steps). Set by hand or once by
+ *   [com.runner.academy.util.CadenceNormalizer], which runs only while it is null.
  * @param calibration a foot pod's speed calibration, null until the first one.
  */
 data class PairedSensor(

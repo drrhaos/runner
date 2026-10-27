@@ -9,8 +9,14 @@ import org.junit.Test
 class CadenceNormalizerTest {
 
     /** [count] running seconds at [pod] per minute, the phone counting [phone]. */
-    private fun CadenceNormalizer.run(count: Int, pod: Int, phone: Float?, speedMps: Double = 3.0): Boolean? {
-        repeat(count) { add(pod, speedMps, phone) }
+    private fun CadenceNormalizer.run(
+        count: Int,
+        pod: Int,
+        phone: Float?,
+        speedMps: Double = 3.0,
+        running: Boolean = false
+    ): Boolean? {
+        repeat(count) { add(pod, speedMps, running, phone) }
         return doubled
     }
 
@@ -44,9 +50,9 @@ class CadenceNormalizerTest {
     @Test
     fun `an unclear ratio waits, then gives up after the first minutes`() {
         val n = CadenceNormalizer()
-        assertNull(n.run(CadenceNormalizer.MAX_SAMPLES - 1, pod = 125, phone = 170f))
+        assertNull(n.run(CadenceNormalizer.MAX_SAMPLES - 1, pod = 130, phone = 180f))
         assertFalse(n.done)
-        assertNull(n.run(1, pod = 125, phone = 170f))
+        assertNull(n.run(1, pod = 130, phone = 180f))
         assertTrue(n.done)
     }
 
@@ -62,5 +68,22 @@ class CadenceNormalizerTest {
         assertEquals(172, CadenceNormalizer.stepsPerMinute(86, doubled = true))
         assertEquals(172, CadenceNormalizer.stepsPerMinute(172, doubled = false))
         assertEquals(172, CadenceNormalizer.stepsPerMinute(172, doubled = null))
+    }
+
+    @Test
+    fun `a brisk walk is not taken for strides of one foot`() {
+        val n = CadenceNormalizer()
+        assertNull(n.run(CadenceNormalizer.MAX_SAMPLES, pod = 118, phone = null, speedMps = 1.8))
+    }
+
+    @Test
+    fun `the running bit counts a slow run`() {
+        assertEquals(true, CadenceNormalizer().run(CadenceNormalizer.MIN_SAMPLES, pod = 80, phone = null, speedMps = 1.7, running = true))
+    }
+
+    @Test
+    fun `an unclear ratio falls back to the running range`() {
+        // The phone in a bag counts badly: 0.7
+        assertEquals(false, CadenceNormalizer().run(CadenceNormalizer.MIN_SAMPLES, pod = 168, phone = 240f))
     }
 }

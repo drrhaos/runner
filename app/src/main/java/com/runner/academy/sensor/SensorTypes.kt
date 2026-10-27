@@ -60,12 +60,14 @@ data class HeartRateSample(
  * @param speedMps the device's own, uncalibrated speed.
  * @param cadence per minute as the device counts it ([RscMeasurement.cadence]).
  * @param stepM metres per step: half the stride the device sends.
+ * @param running the device says running; false also when it does not tell.
  */
 data class FootPodSample(
     val elapsedNanos: Long,
     val speedMps: Double?,
     val cadence: Int?,
-    val stepM: Double?
+    val stepM: Double?,
+    val running: Boolean = false
 )
 
 /**

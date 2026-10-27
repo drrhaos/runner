@@ -5,12 +5,13 @@ package com.runner.academy.util
  * allows both): decided once, from the first minutes of running with the pod
  * ([com.runner.academy.sensor.PairedSensor.cadenceDoubled] keeps the answer).
  *
- * Only running counts (the pod's speed at least [MIN_RUN_SPEED_MPS], some cadence). After
- * [MIN_SAMPLES] such readings:
+ * Only running counts: some cadence, and the pod's running bit or its speed at least
+ * [MIN_RUN_SPEED_MPS] (above a brisk walk, whose 110–125 steps/min would pass for strides).
+ * After [MIN_SAMPLES] such readings:
  * - with the phone's step cadence for at least half of them, the median of pod / phone decides:
- *   about ½ is doubled, about 1 is not;
- * - otherwise the median pod cadence: running steps are never as slow as [MAX_STRIDE_CADENCE],
- *   strides of one foot never as fast as [MIN_STEP_CADENCE].
+ *   about ½ is doubled, about 1 is not; anything else (a phone counting badly) falls to
+ * - the median pod cadence, also without the phone: running steps are never as slow as
+ *   [MAX_STRIDE_CADENCE], strides of one foot never as fast as [MIN_STEP_CADENCE].
  * An unclear median waits for more; after [MAX_SAMPLES] it gives up ([done], [doubled] null).
  *
  * Not thread-safe: use it on one thread.
@@ -28,13 +29,17 @@ class CadenceNormalizer {
     var done = false
         private set
 
-    /** One pod reading: its raw [cadence] and [speedMps], with the phone's [phoneCadence] (steps/min) if any. */
-    fun add(cadence: Int, speedMps: Double?, phoneCadence: Float?) {
-        if (done || cadence <= 0 || speedMps == null || speedMps < MIN_RUN_SPEED_MPS) return
+    /**
+     * One pod reading: its raw [cadence], [speedMps] and [running] bit, with the phone's
+     * [phoneCadence] (steps/min) if any.
+     */
+    fun add(cadence: Int, speedMps: Double?, running: Boolean, phoneCadence: Float?) {
+        if (done || cadence <= 0 || !(running || (speedMps ?: 0.0) >= MIN_RUN_SPEED_MPS)) return
         cadences += cadence
         if (phoneCadence != null && phoneCadence > 0f) ratios += cadence / phoneCadence.toDouble()
         if (cadences.size < MIN_SAMPLES) return
-        doubled = if (ratios.size * 2 >= cadences.size) byRatio(median(ratios)) else byRange(median(cadences.map { it.toDouble() }))
+        val byPhone = if (ratios.size * 2 >= cadences.size) byRatio(median(ratios)) else null
+        doubled = byPhone ?: byRange(median(cadences.map { it.toDouble() }))
         done = doubled != null || cadences.size >= MAX_SAMPLES
     }
 
@@ -59,8 +64,8 @@ class CadenceNormalizer {
         /** The first minutes of running: no clear answer by then, none at all. */
         const val MAX_SAMPLES = 300
 
-        /** The autopause's running speed. */
-        const val MIN_RUN_SPEED_MPS = 1.5
+        /** 8:20 min/km, uncalibrated. */
+        const val MIN_RUN_SPEED_MPS = 2.0
         const val MAX_STRIDE_CADENCE = 120.0
         const val MIN_STEP_CADENCE = 140.0
         private val HALF_RATIO = 0.4..0.6

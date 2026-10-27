@@ -59,6 +59,7 @@ class RscParserTest {
         assertEquals(3.5, sample.speedMps!!, 1e-9)
         assertEquals(172, sample.cadence)
         assertEquals(1.2, sample.stepM!!, 1e-9)
+        assertTrue(sample.running)
     }
 
     @Test

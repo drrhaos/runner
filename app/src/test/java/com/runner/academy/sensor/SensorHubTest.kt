@@ -265,4 +265,16 @@ class SensorHubTest {
         assertEquals(SensorLink.CONNECTED, hub.status(SensorType.HEART_RATE).value.link)
         assertEquals(SensorLink.CONNECTING, hub.status(SensorType.FOOT_POD).value.link)
     }
+
+    @Test
+    fun `a type the device turned out not to have is idle while the other is connected`() {
+        store.put(paired(SensorType.HEART_RATE))
+        store.put(paired(SensorType.FOOT_POD))
+        val hub = hub()
+        hub.acquire(SensorType.FOOT_POD, "workout")
+        setUp(links.single(), setOf(SensorType.HEART_RATE))
+
+        assertEquals(SensorLink.CONNECTED, hub.status(SensorType.HEART_RATE).value.link)
+        assertEquals(SensorLink.IDLE, hub.status(SensorType.FOOT_POD).value.link)
+    }
 }

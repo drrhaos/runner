@@ -243,12 +243,12 @@ class BleGattLink(
         /** The status of a connect that did not even start (`BluetoothGatt.GATT_FAILURE`). */
         const val GATT_FAILURE = BluetoothGatt.GATT_FAILURE
 
-        /** The sensor type whose measurement [characteristic] is; null for another one. */
         /** A measurement's notifications failing is that type's; anything else fails the setup. */
         private fun failedEvent(op: GattOp): LinkEvent =
             (op as? GattOp.EnableNotify)?.let { typeOf(it.characteristic) }?.let { LinkEvent.NotifyFailed(it) }
                 ?: LinkEvent.OpFailed
 
+        /** The sensor type whose measurement [characteristic] is; null for another one. */
         private fun typeOf(characteristic: GattCharacteristic): SensorType? =
             SensorType.entries.firstOrNull { it.measurement == characteristic }
 

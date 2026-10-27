@@ -72,7 +72,7 @@ class PodCalibratorTest {
     @Test
     fun `stretches far off 1 are GPS or pod glitches`() {
         val c = PodCalibrator(stored = null)
-        c.run(1_000, gpsMps = 4.5f, podMps = 3.0)
+        c.run(1_000, gpsMps = 7.0f, podMps = 3.0)
         assertTrue(c.approximate)
         assertNull(c.result())
     }
@@ -109,5 +109,23 @@ class PodCalibratorTest {
         assertEquals(1.1, first, 1e-3)
         assertEquals(1.1, saved.factor, 1e-3)
         assertEquals(3_300.0, saved.distanceM, 50.0)
+    }
+
+    @Test
+    fun `a pod off by more than the plausible range is not calibrated`() {
+        val c = PodCalibrator(stored = null)
+        c.run(1_000, gpsMps = 4.2f, podMps = 3.0) // 1.4
+        assertTrue(c.approximate)
+        assertNull(c.result())
+    }
+
+    @Test
+    fun `a run with the first calibration keeps all its good GPS`() {
+        val c = PodCalibrator(stored = null)
+        c.run(550, gpsMps = 3.3f, podMps = 3.0) // 1.8 km
+        val saved = c.result()!!
+        assertEquals(1.1, saved.factor, 1e-3)
+        // All but the last unfinished stretch
+        assertEquals(1_800.0 - PodCalibrator.MIN_STRETCH_M / 2, saved.distanceM, PodCalibrator.MIN_STRETCH_M / 2)
     }
 }

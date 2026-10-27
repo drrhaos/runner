@@ -24,7 +24,9 @@ data class RscMeasurement(
         elapsedNanos = elapsedNanos,
         speedMps = speedMps.takeIf { it in 0.0..MAX_SPEED_MPS },
         cadence = cadence.takeIf { it <= MAX_CADENCE },
-        stepM = strideM?.div(2)?.takeIf { it >= StrideModel.MIN_STRIDE_M && it <= StrideModel.MAX_STRIDE_M }
+        // StrideModel's "stride" is one step
+        stepM = strideM?.div(2)?.takeIf { it >= StrideModel.MIN_STRIDE_M && it <= StrideModel.MAX_STRIDE_M },
+        running = running
     )
 
     private companion object {
