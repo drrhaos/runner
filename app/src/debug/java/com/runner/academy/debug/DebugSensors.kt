@@ -1,6 +1,7 @@
 package com.runner.academy.debug
 
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import androidx.core.content.edit
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -12,7 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * Debug-only sensors: the hidden "simulate sensors" switch in Settings and, while it is on, the
- * [SimulatedDevice] (heart rate and foot pod) with a made-up pairing for the whole process. The flag
+ * [SimulatedDevice] (heart rate and foot pod) with a made-up pairing for the whole process; and
+ * the way to the [PeripheralActivity] for checking against a second phone. The flag
  * lives in its own preferences (`debug`) and is read once per process: the sensor in the
  * container is lazy and swapping it under a running workout is not worth the risk.
  */
@@ -30,6 +32,9 @@ object DebugSensors {
         switch.isChecked = prefs.getBoolean(KEY_SIMULATED_HR, false)
         (row.findViewById<View>(R.id.row_debug_simulated_sensor) ?: row).setOnClickListener { switch.toggle() }
         switch.setOnCheckedChangeListener { _, checked -> prefs.edit { putBoolean(KEY_SIMULATED_HR, checked) } }
+        row.findViewById<View>(R.id.row_debug_peripheral)?.setOnClickListener {
+            it.context.startActivity(Intent(it.context, PeripheralActivity::class.java))
+        }
     }
 
     fun sensorOverride(context: Context, scope: CoroutineScope): SensorOverride? {

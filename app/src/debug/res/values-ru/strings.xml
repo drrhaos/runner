@@ -3,4 +3,23 @@
     <string name="debug_simulated_sensor">Имитировать датчики</string>
     <string name="debug_simulated_sensor_hint">Вместо Bluetooth — одно устройство с пульсом (120–170 уд/мин, RR-интервалы) и шагомером, с обрывами каждые 4 минуты. Сработает после перезапуска приложения.</string>
     <string name="debug_simulated_sensor_name">Имитация датчика</string>
+    <string name="debug_peripheral">Имитатор датчика для другого телефона</string>
+    <string name="debug_peripheral_hint_short">Этот телефон рекламирует себя как пульсометр и шагомер</string>
+    <string name="debug_peripheral_title">Имитатор датчика</string>
+    <string name="debug_peripheral_hint">Этот телефон становится датчиком: привяжите его из приложения на другом телефоне. Пульс с RR-интервалами, шагомер и батарея, пока открыт этот экран.</string>
+    <string name="debug_peripheral_steady">Ровный бег</string>
+    <string name="debug_peripheral_one_foot">Каденс одной ноги (половина)</string>
+    <string name="debug_peripheral_no_contact">Нет контакта с кожей 15 с в минуту</string>
+    <string name="debug_peripheral_dropouts">Обрывы: 20 с в минуту без связи</string>
+    <string name="debug_peripheral_heart_rate_only">Только пульс</string>
+    <string name="debug_peripheral_foot_pod_only">Только шагомер</string>
+    <string name="debug_peripheral_start">Запустить</string>
+    <string name="debug_peripheral_stop">Остановить</string>
+    <string name="debug_peripheral_stopped">Остановлен</string>
+    <string name="debug_peripheral_running">%1$s, подключено: %2$d</string>
+    <string name="debug_peripheral_advertising">Реклама идёт</string>
+    <string name="debug_peripheral_offline">Без связи</string>
+    <string name="debug_peripheral_advertise_failed">Реклама не запустилась (ошибка %1$d)</string>
+    <string name="debug_peripheral_no_permission">Нужно разрешение «Устройства поблизости»</string>
+    <string name="debug_peripheral_unavailable">Bluetooth выключен или недоступен</string>
 </resources>

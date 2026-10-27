@@ -61,11 +61,15 @@ object SimulatedRunScenario {
             in 60L until 80L -> Step(SensorLink.CONNECTED, null, heartSample = false, pod = null)
             in 120L until 135L -> Step(SensorLink.CONNECTED, null, heartSample = true, pod = pod(t))
             in 180L until 220L -> Step(SensorLink.CONNECTING, null, heartSample = false, pod = null)
-            else -> Step(SensorLink.CONNECTED, (145.0 + 25.0 * wave(t)).roundToInt(), heartSample = true, pod = pod(t))
+            else -> Step(SensorLink.CONNECTED, bpm(t), heartSample = true, pod = pod(t))
         }
     }
 
-    private fun pod(tMs: Long): Pod {
+    /** The heart rate of a normal stretch. */
+    fun bpm(tMs: Long): Int = (145.0 + 25.0 * wave(tMs)).roundToInt()
+
+    /** The pod's reading of a normal stretch. */
+    fun pod(tMs: Long): Pod {
         val speed = 3.0 + 0.3 * wave(tMs)
         val cadence = (168.0 + 8.0 * wave(tMs)).roundToInt()
         return Pod(speed, cadence, speed * 60.0 / cadence)
@@ -111,9 +115,7 @@ class SimulatedDevice(
     /** The script's zero: the first lease of the process. */
     private var startedAt: Long? = null
 
-    /** The next beat, ms on the script's clock. */
-    private var nextBeatMs = 0L
-    private var beatIndex = 0
+    private val beats = BeatClock()
 
     @Synchronized
     private fun acquire(): SensorLease {
@@ -141,27 +143,11 @@ class SimulatedDevice(
                 val step = SimulatedRunScenario.at(tMs)
                 val sent = step.heartSample || step.pod != null
                 _status.value = SensorStatus(step.link, BATTERY, if (sent) wallMs() else _status.value.lastSeenAt)
-                if (step.heartSample) heartFeed.emit.tryEmit(HeartRateSample(now, step.bpm, rrMs = beatsUntil(tMs, step.bpm)))
+                if (step.heartSample) heartFeed.emit.tryEmit(HeartRateSample(now, step.bpm, rrMs = beats.beatsUntil(tMs, step.bpm)))
                 step.pod?.let { podFeed.emit.tryEmit(podSample(now, it)) }
                 delay(TICK_MS)
             }
         }
-    }
-
-    /** The beats since the last sample at [bpm] with a little variability; none without contact. */
-    private fun beatsUntil(tMs: Long, bpm: Int?): List<Int> {
-        if (bpm == null) {
-            nextBeatMs = tMs
-            return emptyList()
-        }
-        if (nextBeatMs < tMs - MAX_CATCH_UP_MS) nextBeatMs = tMs
-        val beats = mutableListOf<Int>()
-        while (nextBeatMs <= tMs) {
-            val rr = (60_000.0 / bpm + RR_JITTER_MS * sin(beatIndex++ * 2.4)).roundToInt()
-            beats += rr
-            nextBeatMs += rr
-        }
-        return beats
     }
 
     private fun podSample(now: Long, pod: SimulatedRunScenario.Pod) = FootPodSample(
@@ -176,9 +162,5 @@ class SimulatedDevice(
         const val TICK_MS = 1_000L
         const val BATTERY = 87
         const val BUFFER = 64
-        const val RR_JITTER_MS = 15.0
-
-        /** After a silent stretch the beats start again from now, not all at once. */
-        const val MAX_CATCH_UP_MS = 2_000L
     }
 }

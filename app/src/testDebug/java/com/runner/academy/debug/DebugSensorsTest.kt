@@ -107,6 +107,19 @@ class DebugSensorsTest {
     }
 
     @Test
+    fun `the settings row opens the peripheral simulator`() {
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        activity.setTheme(R.style.Theme_Runner)
+        val row = LayoutInflater.from(activity).inflate(R.layout.debug_settings_row, null)
+        DebugSensors.bind(row)
+
+        row.findViewById<android.view.View>(R.id.row_debug_peripheral).performClick()
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertEquals(PeripheralActivity::class.java.name, started.component?.className)
+    }
+
+    @Test
     fun `switch off gives no override`() {
         assertNull(DebugSensors.sensorOverride(app, kotlinx.coroutines.MainScope()))
     }
