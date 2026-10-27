@@ -47,11 +47,18 @@ class FootPodRun(
 
     fun at(elapsedNanos: Long): FootPodTracker.Reading? = tracker.at(elapsedNanos)
 
-    fun isFresh(nowNanos: Long): Boolean = tracker.isFresh(nowNanos)
+    /** The live pace's pod: its distance while fresh, with the live factor; null otherwise. */
+    fun podTick(nowNanos: Long): LivePaceTracker.PodTick? {
+        if (!tracker.isFresh(nowNanos)) return null
+        val podM = tracker.at(nowNanos)?.podM ?: return null
+        return LivePaceTracker.PodTick(podM, liveFactor, approximate)
+    }
 
-    fun latestSpeedMps(nowNanos: Long): Double? = tracker.latestSpeedMps(nowNanos)
-
-    fun latestCadence(nowNanos: Long): Float? = tracker.latestCadence(nowNanos)
+    /** Feeds the newest fresh reading to [autoPause] at its own time, its speed calibrated (true speeds). */
+    fun feed(autoPause: AutoPauseController, nowNanos: Long) {
+        val latest = tracker.latest(nowNanos) ?: return
+        autoPause.onPod(latest.elapsedNanos / NANOS_PER_MS, latest.speedMps * liveFactor, latest.cadence)
+    }
 
     /** An accepted fix with the pod's [reading] of its moment (null: none). */
     fun onAccepted(reading: FootPodTracker.Reading?, segmentMeters: Float, afterGap: Boolean, bridged: Boolean, timeMs: Long, reliable: Boolean) {
@@ -65,5 +72,9 @@ class FootPodRun(
     /** At the save: what the run learned goes into the stored calibration. */
     fun finish() {
         calibrator.result()?.let(save)
+    }
+
+    private companion object {
+        const val NANOS_PER_MS = 1_000_000L
     }
 }

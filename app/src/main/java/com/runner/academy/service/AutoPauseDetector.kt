@@ -50,9 +50,9 @@ sealed class AutoPauseEvent {
  *  - GPS lost: standing cannot be told from a lost signal, so it does not pause, and an
  *    auto-pause ends now (the time counts).
  *
- * With a foot pod ([onPod], one reading a second) that read in the last
- * [AutoPauseConfig.fixFreshMs], the pod alone decides, with the GPS thresholds: readings
- * slower than [AutoPauseConfig.slowSpeedMps] (or without cadence) spanning
+ * With a foot pod ([onPod], its readings at their own times; the same one again changes
+ * nothing) that read in the last [AutoPauseConfig.fixFreshMs], the pod alone decides, with the
+ * GPS thresholds: readings slower than [AutoPauseConfig.slowSpeedMps] (or with a cadence of 0) spanning
  * [AutoPauseConfig.gpsStillMs] pause, faster than [AutoPauseConfig.gpsResumeSpeedMps] for
  * [AutoPauseConfig.gpsResumeMs] resume, each from the first of them.
  *

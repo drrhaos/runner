@@ -30,7 +30,8 @@ import kotlin.math.max
  *    for an open episode or silence ([countSilence] while no fix arrives) and
  *    [Verdict.Accepted.leadInMeters] for steps before the first good fix;
  *  - a foot pod (optional, [podFactor] + `podM` per fix) takes the steps' place wherever it has
- *    a reading at both ends: its distance × the run's factor ([Verdict.Accepted.bridgeFromPod]).
+ *    a reading at both ends: its distance × the run's factor ([Verdict.Accepted.bridgeFromPod]),
+ *    unless the steps count clearly more ([POD_TRUST]: the pod went quiet in between).
  *
  * Distance bookkeeping: [countedMeters] = [committedMeters] (what the kept points add up to,
  * see [TrackGeometry.totalDistanceMeters]) + [pendingMeters] (steps over an open episode).
@@ -303,7 +304,8 @@ class TrackFilter(
         }
         // Step distance already counted live (pendingMeters) stays counted
         val byStepsMeters = max(reckoned?.meters ?: 0f, pendingMeters)
-        val byPod = if (reckoned != null && reckoned.meters >= pendingMeters) reckoned.byPod else pendingByPod
+        // From the closing fix when it has one, which the save path sees too
+        val byPod = reckoned?.byPod ?: pendingByPod
         // A silence is bridged only by steps, and only past a bridge's length (pending is gated
         // the same way, so the live and the save path agree); without steps it stays a plain gap
         val closesSilenceBySteps = gapResume && previous != null && !closesDroppedStretch &&
@@ -365,8 +367,7 @@ class TrackFilter(
             val lastUsable = lastUsableClockMs ?: run { lastUsableClockMs = nowMs; return }
             if (nowMs - lastUsable < GpsFilter.GAP_RESUME_THRESHOLD_MS) return
             val spanMs = anchorClockMs?.takeIf { !pausedSinceAnchor }?.let { nowMs - it }
-            podMetersSince(podM, anchorPodM)?.let { Reckoned(it, byPod = true) }
-                ?: stepsMeters(steps, spanMs, cadence)?.let { Reckoned(it, byPod = false) }
+            prefer(podMetersSince(podM, anchorPodM), stepsMeters(steps, spanMs, cadence))
         } ?: return
         // Gated like a bridge, so what is shown is what the closing fix stores
         addPending(reckoned)
@@ -407,13 +408,18 @@ class TrackFilter(
 
     /** The pod's distance since the anchor at a fix at [timeMs], else steps × stride. */
     private fun reckonedSince(from: Location, steps: Int?, podM: Float?, timeMs: Long, cadence: Float?): Reckoned? =
-        podMetersSince(podM, anchorPodM)?.let { Reckoned(it, byPod = true) }
-            ?: stepsMetersSince(from, steps, timeMs, cadence)?.let { Reckoned(it, byPod = false) }
+        prefer(podMetersSince(podM, anchorPodM), stepsMetersSince(from, steps, timeMs, cadence))
 
     /** The pod's distance since the workout start, else steps × stride. */
     private fun reckonedSinceStart(steps: Int?, cadence: Float?, podM: Float?): Reckoned? =
-        podMetersSince(podM, 0f)?.takeIf { it > 0f }?.let { Reckoned(it, byPod = true) }
-            ?: stepsMetersSinceStart(steps, cadence)?.let { Reckoned(it, byPod = false) }
+        prefer(podMetersSince(podM, 0f)?.takeIf { it > 0f }, stepsMetersSinceStart(steps, cadence))
+
+    /** The pod's metres unless the steps' are clearly more ([POD_TRUST]); either alone as it is. */
+    private fun prefer(podMeters: Float?, stepsMeters: Float?): Reckoned? = when {
+        podMeters != null && (stepsMeters == null || podMeters >= stepsMeters * POD_TRUST) -> Reckoned(podMeters, byPod = true)
+        stepsMeters != null -> Reckoned(stepsMeters, byPod = false)
+        else -> null
+    }
 
     /** Pod metres from [since] to [podM] × the run's factor; null without the pod at both ends. */
     private fun podMetersSince(podM: Float?, since: Float?): Float? {
@@ -486,6 +492,12 @@ class TrackFilter(
         if (elapsedRealtimeNanos > 0) elapsedRealtimeNanos / 1_000_000L else time
 
     companion object {
+        /**
+         * A pod bridge shorter than this share of the steps' is a pod that went quiet in the
+         * gap (it counts at most 5 s of a silence): the steps bridge instead.
+         */
+        const val POD_TRUST = 0.7f
+
         private const val TAG = "TrackFilter"
 
         /** Real receivers jitter: this many identical fixes in a row are a replayed / frozen position. */

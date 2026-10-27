@@ -389,9 +389,7 @@ object SessionReplay {
                 val fixAgeMs = lastGoodFixMs.takeIf { it > 0L }?.let { now - it }
                 val fresh = LivePaceTracker.isGpsFresh(fixAgeMs, REQUEST_INTERVAL_MS, processor.inFalseSignal, session.gpsStatus)
                 val steps = trackerSteps(now)
-                val pod = footPod?.let { r ->
-                    r.at(now * NANOS_PER_MS)?.podM?.takeIf { r.isFresh(now * NANOS_PER_MS) }?.let { LivePaceTracker.PodTick(it, r.liveFactor, r.approximate) }
-                }
+                val pod = footPod?.podTick(now * NANOS_PER_MS)
                 livePaceTracker.onTick(session.movingTime, session.distance * 1000f, steps?.first, fresh, fixAgeMs ?: 0L, pod)
                 manager.setLivePace(livePaceTracker.pace())
             }
@@ -445,9 +443,7 @@ object SessionReplay {
          * the live state at that moment.
          */
         private fun tickAutoPause(now: Long) {
-            footPod?.let { r ->
-                r.latestSpeedMps(now * NANOS_PER_MS)?.let { autoPause.onPod(now, it * r.liveFactor, r.latestCadence(now * NANOS_PER_MS)) }
-            }
+            footPod?.feed(autoPause, now * NANOS_PER_MS)
             autoPause.tick(
                 manager = manager,
                 enabled = autoPauseOn && !settings.hasSegments,
@@ -578,11 +574,11 @@ object SessionReplay {
                 if (before != null && after != null) droppedSteps += after - before
             }
             // `startFootPod` from the last point's distance and the run's frozen factor
-            val podRun = startFootPod(
+            startFootPod(
                 initialPodM = checkpoint.rawTrackDataPoints.lastOrNull { it.podM != null }?.podM?.toDouble() ?: 0.0,
                 frozenFactor = checkpoint.podFactor
             )
-            val podFactor = checkpoint.podFactor ?: podRun?.bridgeFactor
+            val podFactor = checkpoint.podFactor
             processor = GpsLocationProcessor().apply {
                 reset(
                     workoutType = checkpoint.resolvedWorkoutType(),

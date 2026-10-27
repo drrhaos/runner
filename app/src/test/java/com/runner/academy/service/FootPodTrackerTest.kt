@@ -119,7 +119,7 @@ class FootPodTrackerTest {
         run(1)
         assertTrue(t.isFresh(now + 4 * s))
         assertFalse(t.isFresh(now + 6 * s))
-        assertEquals(3.0, t.latestSpeedMps(now)!!, 0.0)
+        assertEquals(3.0, t.latest(now)!!.speedMps, 0.0)
     }
 
     @Test

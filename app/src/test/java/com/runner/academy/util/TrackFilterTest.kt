@@ -376,6 +376,16 @@ class TrackFilterTest {
     }
 
     @Test
+    fun `a pod that went quiet in the gap gives way to steps`() {
+        runEastWithPod(0, 10)
+        // The pod read again by the closing fix but counted only 30 m of the 150 m run
+        val back = podded.process(fix(60.0, 0.0, 61), steps = 183, podM = 60f).accepted()
+
+        assertEquals(153f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromSteps)
+    }
+
+    @Test
     fun `the pod alone, without steps, bridges too`() {
         val f = TrackFilter(WorkoutType.EASY_RUN, stepDistance = null, podFactor = 1.0)
         for (sec in 0..10) f.process(fix(sec * 3.0, 0.0, sec), podM = sec * 3f)

@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
  * The foot pod during a workout, like [HeartRateTracker]: [start] takes the sensor lease
  * `"workout"` and keeps the last [HISTORY_NANOS] of readings; each GPS fix takes [at] its own
  * time (the point's `cadence`, `step_m`, `pod_mps`, `pod_m`), the pace and the auto-pause use
- * [isFresh] and [latestSpeedMps].
+ * [isFresh] and [latest].
  *
  * - The pod's distance (`pod_m`) is its raw speed over time since [start]: still while
  *   [pause]d, and a silence of the pod longer than [MAX_SAMPLE_GAP_S] adds only that much.
@@ -56,7 +56,12 @@ class FootPodTracker(
         normalizer = if (cadenceDoubled == null) CadenceNormalizer() else null
         lease = sensor.acquire(LEASE_OWNER)
         collecting = scope.launch {
-            sensor.samples.collect { sample -> synchronized(this@FootPodTracker) { if (lease != null) add(sample) } }
+            sensor.samples.collect { sample ->
+                // Outside the lock: the phone's cadence and the store are other objects' business
+                val phone = phoneCadence()
+                val learned = synchronized(this@FootPodTracker) { if (lease != null) add(sample, phone) else null }
+                learned?.let(onCadenceDoubled)
+            }
         }
     }
 
@@ -83,27 +88,25 @@ class FootPodTracker(
         paused = false
     }
 
-    private fun add(sample: FootPodSample) {
+    /** @return the cadence doubling when this sample decided it. */
+    private fun add(sample: FootPodSample, phone: Float?): Boolean? {
         val previous = history.lastOrNull()?.sample
-        if (previous != null && sample.elapsedNanos < previous.elapsedNanos) return
+        if (previous != null && sample.elapsedNanos < previous.elapsedNanos) return null
         if (previous != null && !paused) {
             val gapS = ((sample.elapsedNanos - previous.elapsedNanos) / 1e9).coerceAtMost(MAX_SAMPLE_GAP_S)
             podM += (previous.speedMps ?: 0.0) * gapS
         }
         history.addLast(Kept(sample, podM))
         while (sample.elapsedNanos - history.first().sample.elapsedNanos > HISTORY_NANOS) history.removeFirst()
-        learnDoubling(sample)
+        return learnDoubling(sample, phone)
     }
 
-    private fun learnDoubling(sample: FootPodSample) {
-        val n = normalizer ?: return
-        n.add(sample.cadence ?: 0, sample.speedMps, sample.running, phoneCadence())
-        if (!n.done) return
+    private fun learnDoubling(sample: FootPodSample, phone: Float?): Boolean? {
+        val n = normalizer ?: return null
+        n.add(sample.cadence ?: 0, sample.speedMps, sample.running, phone)
+        if (!n.done) return null
         normalizer = null
-        n.doubled?.let {
-            cadenceDoubled = it
-            onCadenceDoubled(it)
-        }
+        return n.doubled?.also { cadenceDoubled = it }
     }
 
     /**
@@ -129,15 +132,15 @@ class FootPodTracker(
     fun isFresh(nowNanos: Long = clockNanos()): Boolean =
         history.lastOrNull()?.let { nowNanos - it.sample.elapsedNanos <= BEFORE_NANOS } == true
 
-    /** The newest raw speed while [isFresh]; null otherwise. */
+    /** The newest reading while [isFresh]: its time, raw speed and cadence in steps/min; null otherwise. */
     @Synchronized
-    fun latestSpeedMps(nowNanos: Long = clockNanos()): Double? =
-        if (isFresh(nowNanos)) history.last().sample.speedMps else null
+    fun latest(nowNanos: Long = clockNanos()): Latest? {
+        if (!isFresh(nowNanos)) return null
+        val s = history.last().sample
+        return Latest(s.elapsedNanos, s.speedMps ?: return null, s.cadence?.let { CadenceNormalizer.stepsPerMinute(it, cadenceDoubled).toFloat() })
+    }
 
-    /** The newest cadence in steps/min while [isFresh]; null otherwise. */
-    @Synchronized
-    fun latestCadence(nowNanos: Long = clockNanos()): Float? =
-        if (isFresh(nowNanos)) history.last().sample.cadence?.let { CadenceNormalizer.stepsPerMinute(it, cadenceDoubled).toFloat() } else null
+    data class Latest(val elapsedNanos: Long, val speedMps: Double, val cadence: Float?)
 
     companion object {
         const val LEASE_OWNER = "workout"
