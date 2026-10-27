@@ -46,6 +46,10 @@ object GpsDiagnostics {
         else -> "UNKNOWN"
     }
 
+    /** [DiagFix.cadenceSource]: the foot pod's cadence, or the phone's step sensor. */
+    const val CADENCE_POD = "pod"
+    const val CADENCE_PHONE = "phone"
+
     data class DiagFix(
         val elapsedMs: Long,
         val timeMs: Long,
@@ -66,7 +70,11 @@ object GpsDiagnostics {
         /** RR intervals given to this fix's point (`rr`), null without any. */
         val rrCount: Int? = null,
         /** RR intervals not kept since the previous fix (no contact, implausible), null without any. */
-        val rrDropped: Int? = null
+        val rrDropped: Int? = null,
+        /** Where [cadence] came from: [CADENCE_POD] or [CADENCE_PHONE]; null without a cadence. */
+        val cadenceSource: String? = null,
+        /** The foot pod's raw speed given to this fix (`pod_mps` of its point), null without one. */
+        val podMps: Float? = null
     )
 
     /** Session events; [wire] is the name stored in the file. */
@@ -172,6 +180,8 @@ object GpsDiagnostics {
         fix.heartRate?.let { addProperty("hr", it) }
         fix.rrCount?.let { addProperty("rr", it) }
         fix.rrDropped?.let { addProperty("rr_drop", it) }
+        fix.cadenceSource?.let { addProperty("cad_src", it) }
+        fix.podMps?.let { addProperty("pod_mps", it) }
     }.toString()
 
     /** The heart-rate sensor is the only one so far: [sensor] is `hr`. */
@@ -253,7 +263,9 @@ object GpsDiagnostics {
                 cadence = o.get("cadence")?.asFloat,
                 heartRate = o.get("hr")?.asInt,
                 rrCount = o.get("rr")?.asInt,
-                rrDropped = o.get("rr_drop")?.asInt
+                rrDropped = o.get("rr_drop")?.asInt,
+                cadenceSource = o.get("cad_src")?.asString,
+                podMps = o.get("pod_mps")?.asFloat
             ),
             result = FixResult.valueOf(o.get("result").asString),
             reason = o.get("reason")?.asString

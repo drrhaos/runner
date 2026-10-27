@@ -170,6 +170,16 @@ class GpsDiagnosticsFormatTest {
     }
 
     @Test
+    fun fixLine_carriesTheCadenceSourceAndThePodSpeed() {
+        val withPod = fix.copy(cadence = 172f, cadenceSource = GpsDiagnostics.CADENCE_POD, podMps = 3.4f)
+        val line = GpsDiagnostics.fixLine(withPod, FixResult.ACCEPTED)
+
+        assertTrue(line.contains("\"cad_src\":\"pod\""))
+        assertTrue(line.contains("\"pod_mps\":3.4"))
+        assertEquals(DiagRecord.Fix(withPod, FixResult.ACCEPTED), GpsDiagnostics.parse(listOf(line)).single())
+    }
+
+    @Test
     fun sensorLine_wireFormat() {
         assertEquals(
             """{"type":"sensor","t":5,"sensor":"hr","event":"disconnected","status":133}""",

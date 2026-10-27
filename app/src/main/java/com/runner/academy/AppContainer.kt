@@ -92,6 +92,17 @@ class AppContainer(context: Context) {
         if (override != null) override.pair(sensor) else pairedSensorStore.put(sensor)
     }
 
+    /**
+     * Rewrites the paired device of [type] with [change] (what a run learned: the foot pod's
+     * cadence doubling and calibration), only while it is still the same device; ignored while
+     * simulating, like [pairSensor].
+     */
+    fun updatePairedSensor(type: SensorType, change: (PairedSensor) -> PairedSensor) {
+        if (sensorOverride != null) return
+        val address = pairedSensorStore.get(type)?.address ?: return
+        pairedSensorStore.update(type, address, change)
+    }
+
     /** Forgets the sensor of [type]; while simulating, the simulated one. */
     fun forgetSensor(type: SensorType) {
         val override = sensorOverride

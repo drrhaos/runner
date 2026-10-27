@@ -137,7 +137,9 @@ class GpsDiagnosticsRecorder(
         cadence: Float? = null,
         heartRate: Int? = null,
         rrCount: Int? = null,
-        rrDropped: Int? = null
+        rrDropped: Int? = null,
+        cadenceSource: String? = null,
+        podMps: Float? = null
     ) {
         if (!isRecording) return
         val fix = DiagFix(
@@ -155,7 +157,9 @@ class GpsDiagnosticsRecorder(
             cadence = cadence,
             heartRate = heartRate,
             rrCount = rrCount,
-            rrDropped = rrDropped
+            rrDropped = rrDropped,
+            cadenceSource = cadenceSource,
+            podMps = podMps
         )
         write { writeNow(GpsDiagnostics.fixLine(fix, result, reason)) }
     }
