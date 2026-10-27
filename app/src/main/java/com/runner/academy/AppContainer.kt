@@ -9,8 +9,10 @@ import com.runner.academy.data.WorkoutRepository
 import com.runner.academy.data.GpsDiagnosticsStore
 import com.runner.academy.debug.DebugSensors
 import com.runner.academy.sensor.AndroidBle
+import com.runner.academy.sensor.BleFootPodSensor
 import com.runner.academy.sensor.BleHeartRateSensor
 import com.runner.academy.sensor.BleScanner
+import com.runner.academy.sensor.FootPodSensor
 import com.runner.academy.sensor.HeartRateOverride
 import com.runner.academy.sensor.HeartRateSensor
 import com.runner.academy.sensor.PairedSensor
@@ -19,6 +21,7 @@ import com.runner.academy.sensor.SensorHub
 import com.runner.academy.sensor.SensorLease
 import com.runner.academy.sensor.SensorScanner
 import com.runner.academy.sensor.SensorType
+import com.runner.academy.sensor.UnavailableFootPodSensor
 import com.runner.academy.sensor.UnavailableHeartRateSensor
 import com.runner.academy.sensor.UnavailableSensorScanner
 import com.runner.academy.service.ActiveWorkoutStore
@@ -121,6 +124,11 @@ class AppContainer(context: Context) {
     /** The paired heart-rate sensor, shared through leases by screens and the workout service. */
     val heartRateSensor: HeartRateSensor
         get() = heartRateOverride?.sensor ?: bleHeartRateSensor ?: UnavailableHeartRateSensor
+
+    /** The paired foot pod, shared through leases like [heartRateSensor]; not simulated yet. */
+    val footPodSensor: FootPodSensor by lazy {
+        sensorHub?.let { BleFootPodSensor(it, applicationScope) } ?: UnavailableFootPodSensor
+    }
 
     /** Finding and checking a sensor to pair; a probe of the paired device holds the sensor off it. */
     val sensorScanner: SensorScanner by lazy {

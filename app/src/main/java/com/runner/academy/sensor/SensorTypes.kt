@@ -53,6 +53,22 @@ data class HeartRateSample(
 )
 
 /**
+ * One foot-pod reading at [elapsedNanos] (`SystemClock.elapsedRealtimeNanos`), as the device
+ * measures it: neither the cadence doubling nor the calibration is applied yet. A null field
+ * was not sent or not plausible (see [RscMeasurement.toSample]).
+ *
+ * @param speedMps the device's own, uncalibrated speed.
+ * @param cadence per minute as the device counts it ([RscMeasurement.cadence]).
+ * @param stepM metres per step: half the stride the device sends.
+ */
+data class FootPodSample(
+    val elapsedNanos: Long,
+    val speedMps: Double?,
+    val cadence: Int?,
+    val stepM: Double?
+)
+
+/**
  * A sensor-link event for the diagnostics log (`{"sensor":"hr","event":..,"status":..}`).
  *
  * @param value the GATT status for [Kind.DISCONNECTED]/[Kind.GATT_ERROR], percent for
