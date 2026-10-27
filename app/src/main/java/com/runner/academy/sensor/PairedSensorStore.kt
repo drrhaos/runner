@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.update
  * @param name the advertised name, null when the device did not send one.
  * @param pairedAt wall-clock time of pairing.
  * @param lastSeenAt wall-clock time of the last data from the device, null until data first came.
+ * @param cadenceDoubled a foot pod's cadence counts strides of one foot and is doubled into
+ *   steps; null until known (taken as steps). See [com.runner.academy.util.CadenceNormalizer].
+ * @param calibration a foot pod's speed calibration, null until the first one.
  */
 data class PairedSensor(
     val type: SensorType,
@@ -23,8 +26,18 @@ data class PairedSensor(
     val name: String?,
     val pairedAt: Long,
     val lastSeenAt: Long?,
-    val batteryPercent: Int?
+    val batteryPercent: Int?,
+    val cadenceDoubled: Boolean? = null,
+    val calibration: PodCalibration? = null
 )
+
+/**
+ * The foot pod's speed times [factor] is the true speed.
+ *
+ * @param distanceM the good-GPS distance behind [factor] (its weight against the next run's), capped.
+ * @param manual set by hand: runs do not change it until it is reset.
+ */
+data class PodCalibration(val factor: Double, val distanceM: Double, val manual: Boolean = false)
 
 /**
  * The paired sensors, one per [SensorType]: [put] replaces the device of its type. Kept in its
@@ -90,6 +103,10 @@ class PairedSensorStore(context: Context) {
         private const val KEY_PAIRED_AT = "pairedAt"
         private const val KEY_LAST_SEEN_AT = "lastSeenAt"
         private const val KEY_BATTERY = "batteryPercent"
+        private const val KEY_CADENCE_DOUBLED = "cadenceDoubled"
+        private const val KEY_POD_FACTOR = "podFactor"
+        private const val KEY_POD_DISTANCE = "podCalibratedM"
+        private const val KEY_POD_MANUAL = "podFactorManual"
 
         private fun toJson(sensor: PairedSensor): String = JsonObject().apply {
             addProperty(KEY_ADDRESS, sensor.address)
@@ -97,6 +114,12 @@ class PairedSensorStore(context: Context) {
             addProperty(KEY_PAIRED_AT, sensor.pairedAt)
             sensor.lastSeenAt?.let { addProperty(KEY_LAST_SEEN_AT, it) }
             sensor.batteryPercent?.let { addProperty(KEY_BATTERY, it) }
+            sensor.cadenceDoubled?.let { addProperty(KEY_CADENCE_DOUBLED, it) }
+            sensor.calibration?.let {
+                addProperty(KEY_POD_FACTOR, it.factor)
+                addProperty(KEY_POD_DISTANCE, it.distanceM)
+                addProperty(KEY_POD_MANUAL, it.manual)
+            }
         }.toString()
 
         /** The stored entry, or null when it is not readable or has no address. */
@@ -110,7 +133,15 @@ class PairedSensorStore(context: Context) {
                     name = obj.value(KEY_NAME)?.asString,
                     pairedAt = obj.value(KEY_PAIRED_AT)?.asLong ?: 0L,
                     lastSeenAt = obj.value(KEY_LAST_SEEN_AT)?.asLong,
-                    batteryPercent = obj.value(KEY_BATTERY)?.asInt
+                    batteryPercent = obj.value(KEY_BATTERY)?.asInt,
+                    cadenceDoubled = obj.value(KEY_CADENCE_DOUBLED)?.asBoolean,
+                    calibration = obj.value(KEY_POD_FACTOR)?.asDouble?.let { factor ->
+                        PodCalibration(
+                            factor,
+                            obj.value(KEY_POD_DISTANCE)?.asDouble ?: 0.0,
+                            obj.value(KEY_POD_MANUAL)?.asBoolean ?: false
+                        )
+                    }
                 )
             }
         } catch (_: Exception) {

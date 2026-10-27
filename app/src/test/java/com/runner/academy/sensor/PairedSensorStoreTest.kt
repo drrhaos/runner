@@ -57,6 +57,21 @@ class PairedSensorStoreTest {
     }
 
     @Test
+    fun `a foot pod keeps its cadence doubling and calibration`() {
+        val pod = strap.copy(
+            type = SensorType.FOOT_POD,
+            cadenceDoubled = true,
+            calibration = PodCalibration(factor = 1.034, distanceM = 6_200.0, manual = false)
+        )
+        PairedSensorStore(context).put(pod)
+        assertEquals(pod, PairedSensorStore(context).get(SensorType.FOOT_POD))
+
+        val manual = pod.copy(cadenceDoubled = false, calibration = PodCalibration(0.97, 0.0, manual = true))
+        PairedSensorStore(context).put(manual)
+        assertEquals(manual, PairedSensorStore(context).get(SensorType.FOOT_POD))
+    }
+
+    @Test
     fun `put replaces the device of the same type`() {
         val store = PairedSensorStore(context)
         store.put(strap)
