@@ -249,4 +249,20 @@ class SensorHubTest {
         assertEquals(80, status.batteryPercent)
         assertEquals(5_000L, status.lastSeenAt)
     }
+
+    @Test
+    fun `a type whose notifications fail shows connecting while the other is connected`() {
+        store.put(paired(SensorType.HEART_RATE))
+        store.put(paired(SensorType.FOOT_POD))
+        val hub = hub()
+        hub.acquire(SensorType.HEART_RATE, "workout")
+        val link = links.single()
+        link.event(LinkEvent.Connected)
+        link.event(LinkEvent.ServicesOk(both))
+        link.event(LinkEvent.NotifyEnabled(SensorType.HEART_RATE))
+        link.event(LinkEvent.NotifyFailed(SensorType.FOOT_POD))
+
+        assertEquals(SensorLink.CONNECTED, hub.status(SensorType.HEART_RATE).value.link)
+        assertEquals(SensorLink.CONNECTING, hub.status(SensorType.FOOT_POD).value.link)
+    }
 }

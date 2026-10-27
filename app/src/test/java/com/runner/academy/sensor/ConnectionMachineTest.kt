@@ -15,6 +15,7 @@ import com.runner.academy.sensor.LinkEvent.BtOn
 import com.runner.academy.sensor.LinkEvent.Connected
 import com.runner.academy.sensor.LinkEvent.Disconnected
 import com.runner.academy.sensor.LinkEvent.NotifyEnabled
+import com.runner.academy.sensor.LinkEvent.NotifyFailed
 import com.runner.academy.sensor.LinkEvent.OpFailed
 import com.runner.academy.sensor.LinkEvent.Released
 import com.runner.academy.sensor.LinkEvent.Sample
@@ -507,6 +508,53 @@ class ConnectionMachineTest {
         assertEquals(emptyList<LinkCommand>(), run.on(NotifyEnabled(SensorType.FOOT_POD)))
         assertEquals(listOf(ReadBattery), run.on(NotifyEnabled(SensorType.HEART_RATE)))
         assertEquals(SensorLink.CONNECTED, run.machine.link)
+    }
+
+    @Test
+    fun `a type whose notifications fail is left out, the others stay connected`() {
+        val run = Run(types = both)
+        run.on(Acquired)
+        run.on(Connected, 500)
+        run.on(ServicesOk(both))
+
+        assertEquals(emptyList<LinkCommand>(), run.on(NotifyFailed(SensorType.FOOT_POD)))
+        assertEquals(listOf(ReadBattery), run.on(NotifyEnabled(SensorType.HEART_RATE)))
+
+        assertEquals(SensorLink.CONNECTED, run.machine.link)
+        assertEquals(setOf(SensorType.FOOT_POD), run.machine.notifying.let { both - it })
+    }
+
+    @Test
+    fun `a left out type is tried again on the next connection`() {
+        val run = Run(types = both)
+        run.on(Acquired)
+        run.on(Connected, 500)
+        run.on(ServicesOk(both))
+        run.on(NotifyEnabled(SensorType.HEART_RATE))
+        run.on(NotifyFailed(SensorType.FOOT_POD))
+
+        run.on(Disconnected(GATT_ERROR))
+        run.on(Timeout(LinkTimer.RETRY), 1_000)
+        run.on(Connected, 500)
+        assertEquals(emptySet<SensorType>(), run.machine.notifying)
+
+        assertEquals(
+            listOf(EnableNotify(SensorType.HEART_RATE), EnableNotify(SensorType.FOOT_POD)),
+            run.on(ServicesOk(both))
+        )
+    }
+
+    @Test
+    fun `no type turned on reconnects as a failed setup`() {
+        val run = Run()
+        run.on(Acquired)
+        run.on(Connected)
+        run.on(ServicesOk(setOf(SensorType.HEART_RATE)))
+
+        assertEquals(
+            listOf(Cancel(LinkTimer.SILENCE), Close, Schedule(LinkTimer.RETRY, 1_000L)),
+            run.on(NotifyFailed(SensorType.HEART_RATE))
+        )
     }
 
     @Test

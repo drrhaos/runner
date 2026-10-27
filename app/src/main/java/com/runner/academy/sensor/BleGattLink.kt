@@ -167,7 +167,7 @@ class BleGattLink(
             onGattError(status)
             when {
                 // A battery failure is harmless: the heart rate works without it
-                !battery -> onEvent(LinkEvent.OpFailed)
+                !battery -> onEvent(failedEvent(op))
                 op is GattOp.Read -> onBattery(null)
             }
         }
@@ -244,6 +244,11 @@ class BleGattLink(
         const val GATT_FAILURE = BluetoothGatt.GATT_FAILURE
 
         /** The sensor type whose measurement [characteristic] is; null for another one. */
+        /** A measurement's notifications failing is that type's; anything else fails the setup. */
+        private fun failedEvent(op: GattOp): LinkEvent =
+            (op as? GattOp.EnableNotify)?.let { typeOf(it.characteristic) }?.let { LinkEvent.NotifyFailed(it) }
+                ?: LinkEvent.OpFailed
+
         private fun typeOf(characteristic: GattCharacteristic): SensorType? =
             SensorType.entries.firstOrNull { it.measurement == characteristic }
 

@@ -184,11 +184,11 @@ class BleGattLinkTest {
     }
 
     @Test
-    fun `a CCCD write that does not start fails`() {
+    fun `a CCCD write of a measurement that does not start fails its type`() {
         link.execute(LinkCommand.ConnectDirect(addr))
         handle.accepts = false
         link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
-        assertEquals(listOf(LinkEvent.OpFailed), events)
+        assertEquals(listOf(LinkEvent.NotifyFailed(SensorType.HEART_RATE)), events)
     }
 
     @Test

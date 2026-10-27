@@ -20,6 +20,9 @@ sealed interface LinkEvent {
     /** Notifications of [type]'s measurement are on. */
     data class NotifyEnabled(val type: SensorType) : LinkEvent
 
+    /** Turning on the notifications of [type]'s measurement failed or timed out. */
+    data class NotifyFailed(val type: SensorType) : LinkEvent
+
     /** A queued GATT operation failed or timed out. */
     data object OpFailed : LinkEvent
     data class Timeout(val id: LinkTimer) : LinkEvent
@@ -86,7 +89,8 @@ enum class LinkFailure {
  *   auto connect with no timeout ([SensorLink.SEARCHING]). At worst, every direct attempt
  *   timing out, that is 4 × 30 s + 1 + 3 + 7 s = 131 s from the first connect.
  * - After every connection: discover, notifications on for each of [types] the device has,
- *   battery read.
+ *   battery read. A type whose notifications fail is left out of this connection ([notifying])
+ *   and tried again on the next; none turned on is a failed setup.
  * - A device with none of [types] is given up ([failure]) until the address or the types change.
  * - A change of [types] while connected reconnects, so the notifications follow it.
  *
@@ -117,6 +121,11 @@ class ConnectionMachine(
 
     /** Types whose notifications are still being turned on in this setup. */
     private val enabling = mutableSetOf<SensorType>()
+
+    private val _notifying = mutableSetOf<SensorType>()
+
+    /** The types whose notifications are on in the current connection. */
+    val notifying: Set<SensorType> get() = _notifying
 
     private var btOn = bluetoothOn
     private var acquired = false
@@ -172,6 +181,7 @@ class ConnectionMachine(
             LinkEvent.Connected -> if (phase == Phase.CONNECTING || phase == Phase.SEARCHING) {
                 cancelAll(out)
                 phase = Phase.SETUP
+                _notifying.clear()
                 lastActivityMs = nowMs
                 out += LinkCommand.Discover
                 schedule(out, LinkTimer.SILENCE, SILENCE_MS)
@@ -188,11 +198,11 @@ class ConnectionMachine(
                     subscribe.forEach { out += LinkCommand.EnableNotify(it) }
                 }
             }
-            is LinkEvent.NotifyEnabled -> if (phase == Phase.SETUP && enabling.remove(event.type) && enabling.isEmpty()) {
-                phase = Phase.CONNECTED
-                failures = 0
-                out += LinkCommand.ReadBattery
+            is LinkEvent.NotifyEnabled -> if (phase == Phase.SETUP && enabling.remove(event.type)) {
+                _notifying += event.type
+                finishSetup(out)
             }
+            is LinkEvent.NotifyFailed -> if (phase == Phase.SETUP && enabling.remove(event.type)) finishSetup(out)
             LinkEvent.OpFailed -> if (phase == Phase.SETUP) fail(out)
             LinkEvent.Sample -> if (phase == Phase.SETUP || phase == Phase.CONNECTED) lastActivityMs = nowMs
             is LinkEvent.Disconnected -> when (phase) {
@@ -202,6 +212,18 @@ class ConnectionMachine(
             is LinkEvent.Timeout -> if (pending.remove(event.id)) onTimeout(event.id, nowMs, out)
         }
         return out
+    }
+
+    /** Once every type has answered: connected with those that turned on, a failure without any. */
+    private fun finishSetup(out: MutableList<LinkCommand>) {
+        if (enabling.isNotEmpty()) return
+        if (_notifying.isEmpty()) {
+            fail(out)
+            return
+        }
+        phase = Phase.CONNECTED
+        failures = 0
+        out += LinkCommand.ReadBattery
     }
 
     private fun onTimeout(id: LinkTimer, nowMs: Long, out: MutableList<LinkCommand>) {

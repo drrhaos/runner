@@ -164,7 +164,7 @@ class SensorHub(
 
     private fun publishAll() {
         for (type in SensorType.entries) {
-            _status.getValue(type).value = deviceOf(type)?.status() ?: SensorStatus(
+            _status.getValue(type).value = deviceOf(type)?.status(type) ?: SensorStatus(
                 if (permitted) idleLink() else SensorLink.NO_PERMISSION
             )
         }
@@ -229,8 +229,13 @@ class SensorHub(
             if (machine.link == SensorLink.CONNECTED) link.readRssi()
         }
 
-        fun status(): SensorStatus = SensorStatus(
-            link = if (permitted) machine.link else SensorLink.NO_PERMISSION,
+        /** A type left out of the connection ([ConnectionMachine.notifying]) is still connecting. */
+        fun status(type: SensorType): SensorStatus = SensorStatus(
+            link = when {
+                !permitted -> SensorLink.NO_PERMISSION
+                machine.link == SensorLink.CONNECTED && type !in machine.notifying -> SensorLink.CONNECTING
+                else -> machine.link
+            },
             batteryPercent = batteryPercent,
             lastSeenAt = lastSeenAt
         )
