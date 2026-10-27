@@ -13,12 +13,12 @@ import com.runner.academy.sensor.BleFootPodSensor
 import com.runner.academy.sensor.BleHeartRateSensor
 import com.runner.academy.sensor.BleScanner
 import com.runner.academy.sensor.FootPodSensor
-import com.runner.academy.sensor.HeartRateOverride
 import com.runner.academy.sensor.HeartRateSensor
 import com.runner.academy.sensor.PairedSensor
 import com.runner.academy.sensor.PairedSensorStore
 import com.runner.academy.sensor.SensorHub
 import com.runner.academy.sensor.SensorLease
+import com.runner.academy.sensor.SensorOverride
 import com.runner.academy.sensor.SensorScanner
 import com.runner.academy.sensor.SensorType
 import com.runner.academy.sensor.UnavailableFootPodSensor
@@ -70,12 +70,12 @@ class AppContainer(context: Context) {
     val pairedSensorStore: PairedSensorStore by lazy { PairedSensorStore(appContext) }
 
     /**
-     * The debug build's simulated heart-rate sensor when its hidden switch is on; always null in
-     * release. Replaces both the sensor and the pairing. Read once per process, on the first use
+     * The debug build's simulated device (heart rate and foot pod) when its hidden switch is on;
+     * always null in release. Replaces the sensors and the pairing. Read once per process, on the first use
      * of a sensor (a small preferences file, cheap on the main thread).
      */
-    private val heartRateOverride: HeartRateOverride? by lazy {
-        DebugSensors.heartRateOverride(appContext, applicationScope)
+    private val sensorOverride: SensorOverride? by lazy {
+        DebugSensors.sensorOverride(appContext, applicationScope)
     }
 
     /**
@@ -84,17 +84,17 @@ class AppContainer(context: Context) {
      * Change them with [pairSensor] and [forgetSensor], not through the store.
      */
     val pairedSensors: StateFlow<Map<SensorType, PairedSensor>>
-        get() = heartRateOverride?.paired ?: pairedSensorStore.changes
+        get() = sensorOverride?.paired ?: pairedSensorStore.changes
 
     /** Pairs [sensor] (replacing the one of its type); ignored while the debug sensor simulates. */
     fun pairSensor(sensor: PairedSensor) {
-        val override = heartRateOverride
+        val override = sensorOverride
         if (override != null) override.pair(sensor) else pairedSensorStore.put(sensor)
     }
 
     /** Forgets the sensor of [type]; while simulating, the simulated one. */
     fun forgetSensor(type: SensorType) {
-        val override = heartRateOverride
+        val override = sensorOverride
         if (override != null) override.forget(type) else pairedSensorStore.remove(type)
     }
 
@@ -123,19 +123,22 @@ class AppContainer(context: Context) {
 
     /** The paired heart-rate sensor, shared through leases by screens and the workout service. */
     val heartRateSensor: HeartRateSensor
-        get() = heartRateOverride?.sensor ?: bleHeartRateSensor ?: UnavailableHeartRateSensor
+        get() = sensorOverride?.heartRate ?: bleHeartRateSensor ?: UnavailableHeartRateSensor
 
-    /** The paired foot pod, shared through leases like [heartRateSensor]; not simulated yet. */
-    val footPodSensor: FootPodSensor by lazy {
-        sensorHub?.let { BleFootPodSensor(it, applicationScope) } ?: UnavailableFootPodSensor
+    private val bleFootPodSensor: BleFootPodSensor? by lazy {
+        sensorHub?.let { BleFootPodSensor(it, applicationScope) }
     }
+
+    /** The paired foot pod, shared through leases like [heartRateSensor]. */
+    val footPodSensor: FootPodSensor
+        get() = sensorOverride?.footPod ?: bleFootPodSensor ?: UnavailableFootPodSensor
 
     /** Finding and checking a sensor to pair; a probe of the paired device holds the sensor off it. */
     val sensorScanner: SensorScanner by lazy {
         androidBle?.let { ble ->
             BleScanner(ble, holdOff = { address ->
                 // The simulated sensor never talks to the device: the real one is not created
-                val real = if (heartRateOverride == null) sensorHub else null
+                val real = if (sensorOverride == null) sensorHub else null
                 real?.holdOff(address) ?: SensorLease {}
             })
         } ?: UnavailableSensorScanner

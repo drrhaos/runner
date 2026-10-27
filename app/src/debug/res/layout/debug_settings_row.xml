@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug only: simulate a heart rate monitor (see DebugSensors) -->
+<!-- Debug only: simulate sensors (see DebugSensors) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/row_debug_simulated_hr"
+    android:id="@+id/row_debug_simulated_sensor"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:foreground="?attr/selectableItemBackground"
@@ -23,21 +23,21 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/debug_simulated_hr"
+            android:text="@string/debug_simulated_sensor"
             android:textColor="?attr/colorOnSurface"
             android:textSize="16sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/debug_simulated_hr_hint"
+            android:text="@string/debug_simulated_sensor_hint"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="13sp" />
 
     </LinearLayout>
 
     <com.google.android.material.switchmaterial.SwitchMaterial
-        android:id="@+id/switch_debug_simulated_hr"
+        android:id="@+id/switch_debug_simulated_sensor"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         tools:checked="false" />
