@@ -45,6 +45,7 @@ class WorkoutSessionManager {
     fun startNewSession(
         initialGpsStatus: GpsStatus = GpsStatus.SEARCHING,
         strideModelState: String? = null,
+        podFactor: Double? = null,
         now: Long = System.currentTimeMillis()
     ) {
         val currentTime = now
@@ -70,6 +71,7 @@ class WorkoutSessionManager {
             rawTrackDataPoints = emptyList(),
             currentLocation = null,
             strideModelState = strideModelState,
+            podFactor = podFactor,
             clock = clock.state
         )
         notifyChanged()

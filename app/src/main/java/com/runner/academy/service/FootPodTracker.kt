@@ -48,9 +48,11 @@ class FootPodTracker(
     val isRunning: Boolean
         get() = lease != null
 
+    /** [initialPodM]: the distance a restored run had at its last point, to go on from. */
     @Synchronized
-    fun start() {
+    fun start(initialPodM: Double = 0.0) {
         if (lease != null) return
+        podM = initialPodM
         normalizer = if (cadenceDoubled == null) CadenceNormalizer() else null
         lease = sensor.acquire(LEASE_OWNER)
         collecting = scope.launch {

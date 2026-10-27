@@ -50,6 +50,12 @@ sealed class AutoPauseEvent {
  *  - GPS lost: standing cannot be told from a lost signal, so it does not pause, and an
  *    auto-pause ends now (the time counts).
  *
+ * With a foot pod ([onPod], one reading a second) that read in the last
+ * [AutoPauseConfig.fixFreshMs], the pod alone decides, with the GPS thresholds: readings
+ * slower than [AutoPauseConfig.slowSpeedMps] (or without cadence) spanning
+ * [AutoPauseConfig.gpsStillMs] pause, faster than [AutoPauseConfig.gpsResumeSpeedMps] for
+ * [AutoPauseConfig.gpsResumeMs] resume, each from the first of them.
+ *
  * Fixes without a speed and unusable fixes are no evidence either way.
  */
 class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), paused: Boolean = false) {
@@ -70,6 +76,11 @@ class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), pa
     private var fastSince: Long? = null
     private var fastUntil: Long? = null
 
+    // The foot pod: its last reading and its slow / fast streaks
+    private var lastPodAt: Long? = null
+    private val podSlow = Streak()
+    private val podFast = Streak()
+
     // Steps
     private var lastSteps: Int? = null
     private var lastStepGrowthAt: Long? = null
@@ -89,6 +100,17 @@ class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), pa
         lastSteps = null
         lastStepGrowthAt = null
         stepHistory.clear()
+        lastPodAt = null
+        podSlow.clear()
+        podFast.clear()
+    }
+
+    /** A foot-pod reading at [atMono]: its raw speed and its cadence (0: standing). */
+    fun onPod(atMono: Long, speedMps: Double, cadence: Float?) {
+        lastPodAt = atMono
+        val standing = speedMps < cfg.slowSpeedMps || cadence == 0f
+        if (standing) podSlow.extend(atMono) else podSlow.clear()
+        if (!standing && speedMps > cfg.gpsResumeSpeedMps) podFast.extend(atMono) else podFast.clear()
     }
 
     fun onFix(atMono: Long, speedMps: Float?, usable: Boolean) {
@@ -119,7 +141,10 @@ class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), pa
         }
         if (steps != null) recordSteps(nowMono, steps) else forgetSteps()
 
+        val podFresh = lastPodAt?.let { nowMono - it <= cfg.fixFreshMs } == true
         val event = when {
+            podFresh && paused -> podFast.spanning(cfg.gpsResumeMs)?.let { AutoPauseEvent.Resume(it) }
+            podFresh -> podSlow.spanning(cfg.gpsStillMs)?.let { AutoPauseEvent.Pause(it) }
             paused && steps != null -> resumeBySteps(steps)
             paused -> if (gpsLost) AutoPauseEvent.Resume(nowMono) else resumeByGps()
             steps != null -> pauseBySteps(nowMono)
@@ -131,6 +156,7 @@ class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), pa
                 paused = true
                 fastSince = null
                 fastUntil = null
+                podFast.clear()
             }
             is AutoPauseEvent.Resume -> paused = false
             null -> Unit
@@ -201,5 +227,28 @@ class AutoPauseDetector(private val cfg: AutoPauseConfig = AutoPauseConfig(), pa
         val since = fastSince ?: return null
         val until = fastUntil ?: return null
         return if (until - since >= cfg.gpsResumeMs) AutoPauseEvent.Resume(since) else null
+    }
+
+    /** Readings in a row of one kind: from the first to the last. */
+    private class Streak {
+        private var since: Long? = null
+        private var until: Long? = null
+
+        fun extend(at: Long) {
+            if (since == null) since = at
+            until = at
+        }
+
+        fun clear() {
+            since = null
+            until = null
+        }
+
+        /** The streak's start once it spans [ms]; null before. */
+        fun spanning(ms: Long): Long? {
+            val from = since ?: return null
+            val to = until ?: return null
+            return if (to - from >= ms) from else null
+        }
     }
 }

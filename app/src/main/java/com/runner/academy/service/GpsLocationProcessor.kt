@@ -40,17 +40,19 @@ class GpsLocationProcessor {
     /**
      * Starts a new run of [workoutType]; [anchor] continues an interrupted one (see
      * [TrackFilter.reset]). [stepDistance] (null without steps) bridges dropped stretches by
-     * steps for this run.
+     * steps for this run, [podFactor] (null without a foot pod) by the pod's distance.
      */
     fun reset(
         workoutType: WorkoutType = WorkoutType.EASY_RUN,
         anchor: Location? = null,
         anchorSteps: Int? = null,
         pendingMeters: Float = 0f,
-        stepDistance: StepDistanceEstimator? = null
+        stepDistance: StepDistanceEstimator? = null,
+        podFactor: Double? = null,
+        anchorPodM: Float? = null
     ) {
-        filter = TrackFilter(workoutType, stepDistance)
-        filter.reset(anchor, anchorSteps, pendingMeters)
+        filter = TrackFilter(workoutType, stepDistance, podFactor)
+        filter.reset(anchor, anchorSteps, pendingMeters, anchorPodM)
         // What was counted before an interruption is already in the session distance
         reportedMeters = filter.countedMeters
     }
@@ -59,8 +61,8 @@ class GpsLocationProcessor {
      * A clock tick without a fix (the service calls it every second): counts the step distance of
      * a silence, see [TrackFilter.countSilence]. Returns the distance to add to the display.
      */
-    fun countSilence(nowMs: Long, steps: Int?, cadence: Float?): Float {
-        filter.countSilence(nowMs, steps, cadence)
+    fun countSilence(nowMs: Long, steps: Int?, cadence: Float?, podM: Float? = null): Float {
+        filter.countSilence(nowMs, steps, cadence, podM)
         val delta = (filter.countedMeters - reportedMeters).coerceAtLeast(0f)
         reportedMeters = maxOf(reportedMeters, filter.countedMeters)
         return delta
@@ -97,6 +99,9 @@ class GpsLocationProcessor {
      *   Stored on the point (`hr`) when [HeartRates.valid].
      * @param rr RR intervals that came since the previous fix ([HeartRateTracker.takeRr]);
      *   stored on the raw point (`rr`), which the save path keeps them from.
+     * @param pod The foot pod's reading at the fix's own time ([FootPodTracker.at]): its step
+     *   length, speed and distance go on the point (`step_m`, `pod_mps`, `pod_m`); the cadence
+     *   comes as [cadence] already.
      */
     fun processLocation(
         location: Location,
@@ -108,7 +113,8 @@ class GpsLocationProcessor {
         cadence: Float? = null,
         baroM: Float? = null,
         heartRate: Int? = null,
-        rr: List<Int>? = null
+        rr: List<Int>? = null,
+        pod: FootPodTracker.Reading? = null
     ): ProcessResult {
         val newTrackPoints = existingTrackPoints.toMutableList()
         val newTrackDataPoints = existingTrackDataPoints.toMutableList()
@@ -129,13 +135,16 @@ class GpsLocationProcessor {
             afterPause = if (nextFixAfterPause) true else null,
             baroM = baroM,
             heartRate = HeartRates.valid(heartRate),
+            stepM = pod?.stepM,
+            podMps = pod?.speedMps,
+            podM = pod?.podM,
             rr = rr?.ifEmpty { null }
         )
         nextFixAfterPause = false
         newRawTrackDataPoints.add(rawTrackPoint)
         decimateRawPointsIfNeeded(newRawTrackDataPoints)
 
-        val verdict = filter.process(location, forceGapResume = resumeAfterGap, steps = steps, cadence = cadence)
+        val verdict = filter.process(location, forceGapResume = resumeAfterGap, steps = steps, cadence = cadence, podM = pod?.podM)
         val distanceDelta = (filter.countedMeters - reportedMeters).coerceAtLeast(0f)
         reportedMeters = maxOf(reportedMeters, filter.countedMeters)
         if (verdict !is TrackFilter.Verdict.Accepted) {

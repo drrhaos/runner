@@ -1,6 +1,8 @@
 package com.runner.academy.util
 
 import android.location.Location
+import com.runner.academy.data.LocationSource
+import com.runner.academy.data.TrackPoint
 import com.runner.academy.data.WorkoutType
 import com.runner.academy.util.TrackFilter.Verdict
 import org.junit.Assert.assertEquals
@@ -328,6 +330,63 @@ class TrackFilterTest {
     fun `a few steps before the first fix are no lead-in`() {
         val first = stepped.process(fix(0.0, 0.0, 5), steps = 8).accepted()
         assertNull(first.leadInMeters)
+    }
+
+    /** 1 m per step, and a pod that reads 10 % short (factor 1.1). */
+    private val podded = TrackFilter(WorkoutType.EASY_RUN, StepDistanceEstimator { steps, _ -> steps.toFloat() }, podFactor = 1.1)
+
+    /** Runs east at 3 m/s from [fromSec] to [toSec], the pod reading 3 m/s too. */
+    private fun runEastWithPod(fromSec: Int, toSec: Int) {
+        for (sec in fromSec..toSec) {
+            val v = podded.process(fix(sec * 3.0, 0.0, sec), steps = sec * 3, podM = sec * 3f)
+            assertTrue("fix at $sec s", v is Verdict.Accepted)
+        }
+    }
+
+    @Test
+    fun `a silence with the pod is bridged by its calibrated distance, not steps`() {
+        runEastWithPod(0, 10)
+        val back = podded.process(fix(60.0, 0.0, 61), steps = 183, podM = 180f).accepted()
+
+        assertEquals(165f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromPod)
+        assertFalse(back.bridgeFromSteps)
+        assertEquals(LocationSource.FOOT_POD.name, back.toTrackPoint(TrackPoint(0.0, 0.0, 0L, null, null, null), firstPoint = false).source)
+    }
+
+    @Test
+    fun `a pod lost by the closing fix leaves the bridge to steps`() {
+        runEastWithPod(0, 10)
+        val back = podded.process(fix(60.0, 0.0, 61), steps = 183, podM = null).accepted()
+
+        assertEquals(153f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromSteps)
+        assertFalse(back.bridgeFromPod)
+    }
+
+    @Test
+    fun `the pod is counted live during a silence`() {
+        runEastWithPod(0, 10)
+        podded.countSilence(nowMs = T0 + 40_000L, steps = 120, cadence = 170f, podM = 120f)
+        assertEquals(30f + 99f, podded.countedMeters, 0.5f)
+
+        val back = podded.process(fix(60.0, 0.0, 61), steps = 183, podM = 180f).accepted()
+        assertEquals(165f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromPod)
+    }
+
+    @Test
+    fun `the pod alone, without steps, bridges too`() {
+        val f = TrackFilter(WorkoutType.EASY_RUN, stepDistance = null, podFactor = 1.0)
+        for (sec in 0..10) f.process(fix(sec * 3.0, 0.0, sec), podM = sec * 3f)
+        f.countSilence(nowMs = T0 + 40_000L, steps = null, cadence = null, podM = 120f)
+        assertEquals(90f, f.pendingMeters, 0.5f)
+    }
+
+    @Test
+    fun `the pod before the first fix is a lead-in`() {
+        val first = podded.process(fix(0.0, 0.0, 30), steps = 90, podM = 100f).accepted()
+        assertEquals(110f, first.leadInMeters!!, 0.5f)
     }
 
     private companion object {
