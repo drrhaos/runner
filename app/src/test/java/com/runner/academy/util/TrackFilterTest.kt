@@ -206,12 +206,12 @@ class TrackFilterTest {
     }
 
     @Test
-    fun `a silence with steps takes the straight line when it is longer`() {
+    fun `a silence with steps is counted by steps even when the straight line is longer`() {
         runEastWithSteps(0, 10)
         val back = stepped.process(fix(400.0, 0.0, 61), steps = 130).accepted()
 
-        assertEquals(370f, back.bridgeMeters!!, 1f)
-        assertFalse(back.bridgeFromSteps)
+        assertEquals(100f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromSteps)
     }
 
     @Test
