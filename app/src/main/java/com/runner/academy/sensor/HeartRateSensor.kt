@@ -4,13 +4,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The paired heart-rate sensor, shared by every screen and the workout service. The radio is
+ * The paired sensor of one type, shared by every screen and the workout service. The radio is
  * used only while someone holds a lease: the connection lives from the first [acquire] to the
  * last [SensorLease.release]. The sensor follows the paired address itself.
  */
-interface HeartRateSensor {
+interface SensorFeed<T> {
     val status: StateFlow<SensorStatus>
-    val samples: SharedFlow<HeartRateSample>
+    val samples: SharedFlow<T>
     val diagnostics: SharedFlow<SensorDiagEvent>
 
     /** Keep the sensor connected for [owner] (a name for logs, e.g. `"workout"`). */
@@ -22,6 +22,9 @@ interface HeartRateSensor {
      */
     fun readRssi() {}
 }
+
+/** The paired heart-rate sensor. */
+interface HeartRateSensor : SensorFeed<HeartRateSample>
 
 /** A hold on the sensor connection. Releasing it again has no effect. */
 fun interface SensorLease {

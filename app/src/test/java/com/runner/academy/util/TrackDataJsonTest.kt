@@ -124,7 +124,7 @@ class TrackDataJsonTest {
     @Test
     fun `step length, sensor speed and RR intervals survive a round trip`() {
         val points = listOf(
-            TrackPoint(55.0, 37.0, 1L, 5f, 3f, 150.0, stepM = 1.12f, podMps = 3.4f, rr = listOf(412, 405)),
+            TrackPoint(55.0, 37.0, 1L, 5f, 3f, 150.0, stepM = 1.12f, podMps = 3.4f, podM = 812.5f, rr = listOf(412, 405)),
             TrackPoint(55.01, 37.0, 2L, 5f, 3f, 150.0, source = LocationSource.FOOT_POD.name)
         )
 
@@ -133,6 +133,7 @@ class TrackDataJsonTest {
 
         assertTrue(json.contains("\"step_m\":1.12"))
         assertTrue(json.contains("\"pod_mps\":3.4"))
+        assertTrue(json.contains("\"pod_m\":812.5"))
         assertTrue(json.contains("\"rr\":[412,405]"))
         assertFalse(json.contains("\"rr\":null"))
         assertEquals(points, parsed.points)
@@ -147,6 +148,7 @@ class TrackDataJsonTest {
 
         assertNull(point.stepM)
         assertNull(point.podMps)
+        assertNull(point.podM)
         assertNull(point.rr)
     }
 

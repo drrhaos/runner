@@ -32,6 +32,7 @@ import com.runner.academy.util.GpsDiagnostics.Event as DiagEvent
 import com.runner.academy.util.GpsFilter
 import com.runner.academy.util.GpsLocationClient
 import com.runner.academy.util.IntervalSegmentsJson
+import com.runner.academy.util.GpsDiagnostics
 import com.runner.academy.util.StepDistanceEstimator
 import com.runner.academy.util.StepTrackingAccess
 import com.runner.academy.util.StrideLearner
@@ -181,15 +182,23 @@ class WorkoutTrackingService : Service() {
     private var heartRateVoice: HeartRateVoiceTimer? = null
     /**
      * The system refused the connected-device service type (34+) and took location only: this
-     * workout goes without the sensor (no lease, no points' `hr`). The user is not told: the
+     * workout goes without the sensors (no leases, no points' `hr` or foot-pod fields). The user is not told: the
      * tile shows the sensor lost ([HeartRateDisplay.UNAVAILABLE]), no voice (never a valid
      * sample), the log has `fgs_no_connected_device`.
      */
-    private var heartRateRefused = false
+    private var sensorsRefused = false
 
     /** The clock of the heart rate (samples, tile, voice); tests set their own. */
     @VisibleForTesting
     internal var heartRateClockNanos: () -> Long = SystemClock::elapsedRealtimeNanos
+
+    /** The foot pod of the app; tests set it before `onCreate`. */
+    @VisibleForTesting
+    internal var footPodSource: FootPodSource? = null
+    private lateinit var footPod: FootPodSource
+
+    /** The foot pod of this run: its readings for the fixes, the pace and the auto-pause; null without one. */
+    private var footPodRun: FootPodRun? = null
 
     /** Makes the voice when it is switched on; tests hear the lines through a fake. */
     @VisibleForTesting
@@ -323,6 +332,12 @@ class WorkoutTrackingService : Service() {
                 }
             }
         }
+        footPod = footPodSource ?: run {
+            val container = (applicationContext as com.runner.academy.RunnerApplication).container
+            FootPodSource(container.footPodSensor, container.pairedSensors) { change ->
+                container.updatePairedSensor(SensorType.FOOT_POD, change)
+            }
+        }
         watchPairing()
         screenInteractive = isDisplayInteractive()
         notificationManager.setScreenInteractive(screenInteractive)
@@ -388,6 +403,7 @@ class WorkoutTrackingService : Service() {
         stopSteps(saveLearned = true)
         barometerTracker?.stop()
         stopHeartRate()
+        stopFootPod(finish = false)
         diagnostics.release()
         serviceJob.cancel()
     }
@@ -415,13 +431,21 @@ class WorkoutTrackingService : Service() {
             // Steps at the fix's own time: batched screen-off fixes arrive late
             val tracker = stepTracker?.takeIf { it.isRunning }
             val steps = tracker?.stepsAt(location.elapsedRealtimeNanos)
-            val cadence = tracker?.cadence
             // The pressure altitude of the fix's own moment too
             val baroM = barometerTracker?.altitudeAt(location.elapsedRealtimeNanos)
-            // And the heart rate (a fix without its own monotonic time is taken as now)
-            val hr = heartRateTracker?.bpmAt(
-                location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
-            )
+            // And the heart rate (a fix without its own monotonic time is taken as now), with the
+            // RR intervals that came up to that moment
+            val fixNanos = location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos()
+            val hr = heartRateTracker?.bpmAt(fixNanos)
+            val rr = heartRateTracker?.takeRr(fixNanos)
+            // And the foot pod's reading; its cadence goes before the phone's
+            val pod = footPodRun?.at(fixNanos)
+            val cadence = pod?.cadence ?: tracker?.cadence
+            val cadenceSource = when {
+                pod?.cadence != null -> GpsDiagnostics.CADENCE_POD
+                cadence != null -> GpsDiagnostics.CADENCE_PHONE
+                else -> null
+            }
 
             val result = gpsProcessor.processLocation(
                 location,
@@ -432,7 +456,9 @@ class WorkoutTrackingService : Service() {
                 steps = steps,
                 cadence = cadence,
                 baroM = baroM,
-                heartRate = hr
+                heartRate = hr,
+                rr = rr?.intervals,
+                pod = pod
             )
             lastAnyFixTime = sessionClockMs()
             lastProcessedFixTimeMs = maxOf(lastProcessedFixTimeMs, location.time)
@@ -445,7 +471,11 @@ class WorkoutTrackingService : Service() {
                 reason = (result as? GpsLocationProcessor.ProcessResult.Rejected)?.reason?.name,
                 steps = steps,
                 cadence = cadence,
-                heartRate = hr
+                heartRate = hr,
+                rrCount = rr?.intervals?.size,
+                rrDropped = rr?.dropped?.takeIf { it > 0 },
+                cadenceSource = cadenceSource,
+                podMps = pod?.speedMps
             )
 
             val good = when (result) {
@@ -475,14 +505,23 @@ class WorkoutTrackingService : Service() {
                         currentLocation = result.filteredLocation,
                         gpsStatus = if (unreliable) GpsStatus.UNRELIABLE else GpsStatus.FOUND
                     )
+                    val reliable = !unreliable &&
+                        (!location.hasAccuracy() || location.accuracy <= STRIDE_LEARN_MAX_ACCURACY_M)
                     strideLearner?.onAccepted(
                         segmentMeters = result.segmentDistanceMeters,
                         afterGap = result.afterGap,
                         bridged = result.bridgeMeters != null,
                         steps = steps,
                         timeMs = location.time,
-                        reliable = !unreliable &&
-                            (!location.hasAccuracy() || location.accuracy <= STRIDE_LEARN_MAX_ACCURACY_M)
+                        reliable = reliable
+                    )
+                    footPodRun?.onAccepted(
+                        pod,
+                        segmentMeters = result.segmentDistanceMeters,
+                        afterGap = result.afterGap,
+                        bridged = result.bridgeMeters != null,
+                        timeMs = location.time,
+                        reliable = reliable
                     )
 
                     val filtered = result.filteredLocation
@@ -504,6 +543,7 @@ class WorkoutTrackingService : Service() {
                         lastLocationTime = sessionClockMs()
                         // Standing still: the stride sample would mix in time without steps
                         strideLearner?.reset()
+                        footPodRun?.onStill()
                         // Near-duplicate fix: move map tip / icon without committing a track point
                         sessionManager.updateLocationOnly(
                             currentLocation = location,
@@ -535,6 +575,8 @@ class WorkoutTrackingService : Service() {
             }
         } else {
             diagnostics.recordFix(location, FixResult.NOT_PROCESSED)
+            // The beats of a pause belong to no point: the first one after it would get them all
+            heartRateTracker?.takeRr(location.elapsedRealtimeNanos.takeIf { it > 0L } ?: SystemClock.elapsedRealtimeNanos())
             val (rawPoints, currentLoc) = gpsProcessor.processLocationWhenNotTracking(
                 location,
                 sessionManager.getSession().rawTrackDataPoints,
@@ -587,19 +629,22 @@ class WorkoutTrackingService : Service() {
         livePaceTracker = LivePaceTracker(runStride?.estimator)
         // No barometer: false, the points carry no baro_m and the elevation stays GPS
         barometerTracker?.start()
-        gpsProcessor.reset(workoutType = selectedWorkoutType, stepDistance = runStride?.estimator)
+        // Afresh for this workout, before the pod and the heart rate start (see syncHeartRate)
+        sensorsRefused = false
+        val podFactor = startFootPod()?.bridgeFactor
+        gpsProcessor.reset(workoutType = selectedWorkoutType, stepDistance = runStride?.estimator, podFactor = podFactor)
         screenInteractive = isDisplayInteractive()
         notificationManager.setScreenInteractive(screenInteractive)
 
         // Before the session is published: the screen hands its pre-start lease over when it
         // sees the workout running, and the connection must not drop in between
-        heartRateRefused = false
         syncHeartRate()
 
         val initialGpsStatus = if (hasPermission) GpsStatus.SEARCHING else GpsStatus.DENIED
         sessionManager.startNewSession(
             initialGpsStatus = initialGpsStatus,
             strideModelState = runStride?.state,
+            podFactor = podFactor,
             now = sessionClockMs()
         )
         maybeSaveCheckpoint(sessionManager.getSession(), force = true)
@@ -626,6 +671,7 @@ class WorkoutTrackingService : Service() {
         isCurrentlyTracking = false
         stepTracker?.pause()
         strideLearner?.reset()
+        footPodRun?.pause()
         // The bar stays over the pause, a hint already given does not: a screen made again
         // during the pause would announce it once more
         sessionManager.getSession().interval?.let { sessionManager.setInterval(it.copy(hintDue = false, hintVoiced = false)) }
@@ -641,9 +687,12 @@ class WorkoutTrackingService : Service() {
         diagnostics.recordEvent(DiagEvent.RESUME)
         isCurrentlyTracking = true
         stepTracker?.resume()
+        footPodRun?.resume()
         // Kept listening over the pause; re-armed if an abandoned restore stopped it
         ensureBarometer()
         gpsProcessor.onResume()
+        // The beats of the pause belong to no point, even when no fix came during it
+        heartRateTracker?.takeRr(SystemClock.elapsedRealtimeNanos())
         // A new auto-pause needs a fresh 10 s of standing after the resume
         autoPause.reset()
         // The moving time stood still over the pause: the window starts where it stopped
@@ -672,6 +721,7 @@ class WorkoutTrackingService : Service() {
         stopSteps(saveLearned = true)
         barometerTracker?.stop()
         stopHeartRate()
+        stopFootPod(finish = true)
         foregroundStarted = false
         activeWorkoutStore.clear()
         modeSelectionKey = null
@@ -735,23 +785,32 @@ class WorkoutTrackingService : Service() {
             }
         // Not checkpointed: the window starts over
         livePaceTracker = LivePaceTracker(runStride?.estimator)
+        // The pod's distance goes on from the last point; bridges keep the run's frozen factor, and
+        // a run that started without a pod bridges by none (the save path has no factor either)
+        sensorsRefused = false
+        startFootPod(
+            initialPodM = checkpoint.rawTrackDataPoints.lastOrNull { it.podM != null }?.podM?.toDouble() ?: 0.0,
+            frozenFactor = checkpoint.podFactor
+        )
+        val podFactor = checkpoint.podFactor
         // The gap clock is not checkpointed: it falls back to the anchor's own time
         gpsProcessor.reset(
             workoutType = selectedWorkoutType,
             anchor = lastLocation,
             anchorSteps = checkpoint.trackDataPoints.lastOrNull()?.steps,
             pendingMeters = checkpoint.pendingStepMeters,
-            stepDistance = runStride?.estimator
+            stepDistance = runStride?.estimator,
+            podFactor = podFactor,
+            anchorPodM = checkpoint.trackDataPoints.lastOrNull()?.podM
         )
 
         // Elapsed recomputed after the gap so the clock doesn't freeze at kill time
         val restoredSession = checkpoint.toRestoredSession(sessionClockMs())
-            .copy(strideModelState = runStride?.state)
+            .copy(strideModelState = runStride?.state, podFactor = podFactor)
         // No fix time before the restore counts (the anchor may be from before the kill)
         livePaceTracker.restart(atMovingMs = restoredSession.movingTime)
         // Afresh, before the session is published (see startWorkout); the machine starts with a
         // direct connection and the first one is silent. A refused restore stops it again.
-        heartRateRefused = false
         syncHeartRate()
         sessionManager.restoreSession(restoredSession, checkpoint.lastUpdateTime)
         sessionManager.setOpenStepMeters(gpsProcessor.pendingStepMeters)
@@ -837,7 +896,7 @@ class WorkoutTrackingService : Service() {
         val locationOnly = ForegroundTypes.of(Build.VERSION.SDK_INT, sensorPaired = false, connectGranted = false)
         val types = ForegroundTypes.of(
             Build.VERSION.SDK_INT,
-            sensorPaired = heartRate.isPaired && !heartRateRefused,
+            sensorPaired = (heartRate.isPaired || footPod.isPaired) && !sensorsRefused,
             connectGranted = heartRate.connectGranted()
         )
         var refusedWithSensor: SecurityException? = null
@@ -852,9 +911,10 @@ class WorkoutTrackingService : Service() {
         foregroundStarter(notification, locationOnly)
         if (refusedWithSensor != null) {
             android.util.Log.w("WorkoutTrackingService", "Connected-device service type refused, no heart rate", refusedWithSensor)
-            heartRateRefused = true
+            sensorsRefused = true
             diagnostics.recordSensor(FGS_NO_CONNECTED_DEVICE)
             syncHeartRate()
+            stopFootPod(finish = false)
         }
     }
 
@@ -870,7 +930,7 @@ class WorkoutTrackingService : Service() {
     private fun syncHeartRate() {
         when {
             !heartRate.isPaired -> stopHeartRate()
-            heartRateRefused -> stopHeartRate(show = HeartRateDisplay.UNAVAILABLE)
+            sensorsRefused -> stopHeartRate(show = HeartRateDisplay.UNAVAILABLE)
             else -> startHeartRate()
         }
     }
@@ -958,7 +1018,7 @@ class WorkoutTrackingService : Service() {
     private fun watchPairing() {
         serviceScope.launch {
             heartRate.paired
-                .map { it[SensorType.HEART_RATE]?.address }
+                .map { it[SensorType.HEART_RATE]?.address to it[SensorType.FOOT_POD]?.address }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { withContext(Dispatchers.Main) { onPairingChanged() } }
@@ -974,6 +1034,52 @@ class WorkoutTrackingService : Service() {
             android.util.Log.w("WorkoutTrackingService", "Foreground restart for a new pairing refused", it)
         }
         syncHeartRate()
+        syncFootPod()
+    }
+
+    // ------------------------------------------------------------------
+    // Foot pod
+    // ------------------------------------------------------------------
+
+    /**
+     * The run's foot pod when one is paired (and the system did not refuse the sensors, see
+     * [sensorsRefused]). What it learns goes into the pairing: the cadence doubling at once,
+     * the first calibration at once, the rest at [stopFootPod] with `finish`.
+     * [initialPodM] and [frozenFactor] continue a restored run.
+     */
+    private fun startFootPod(initialPodM: Double = 0.0, frozenFactor: Double? = null): FootPodRun? {
+        footPodRun?.let { return it }
+        val pairing = footPod.pairing?.takeIf { !sensorsRefused } ?: return null
+        val tracker = FootPodTracker(
+            footPod.sensor,
+            cadenceDoubled = pairing.cadenceDoubled,
+            phoneCadence = { stepTracker?.takeIf { it.isRunning }?.cadence },
+            onCadenceDoubled = { doubled -> footPod.update { it.copy(cadenceDoubled = doubled) } },
+            clockNanos = { heartRateClockNanos() },
+            scope = CoroutineScope(serviceJob + heartRateDispatcher)
+        )
+        val run = FootPodRun(tracker, pairing.calibration, frozenFactor) { calibration ->
+            footPod.update { it.copy(calibration = calibration) }
+        }
+        run.start(initialPodM)
+        footPodRun = run
+        return run
+    }
+
+    /** Gives the lease back; [finish] keeps what the run's calibration learned. */
+    private fun stopFootPod(finish: Boolean) {
+        val run = footPodRun ?: return
+        if (finish) run.finish()
+        run.stop()
+        footPodRun = null
+    }
+
+    /** A pod paired or forgotten mid-workout: it joins from now (no bridges by it), or leaves. */
+    private fun syncFootPod() {
+        when {
+            !footPod.isPaired || sensorsRefused -> stopFootPod(finish = false)
+            footPodRun == null -> startFootPod()?.let { if (sessionManager.getSession().isPaused) it.pause() }
+        }
     }
 
     /**
@@ -993,6 +1099,7 @@ class WorkoutTrackingService : Service() {
         stopSteps(saveLearned = false)
         barometerTracker?.stop()
         stopHeartRate()
+        stopFootPod(finish = false)
         foregroundStarted = false
         diagnostics.stop(DiagEvent.RESTORE_FAILED)
         notificationManager.showInterruptedNotification()
@@ -1559,7 +1666,8 @@ class WorkoutTrackingService : Service() {
             status = session.gpsStatus
         )
         val tracker = stepTracker?.takeIf { it.isRunning }
-        livePaceTracker.onTick(session.movingTime, session.distance * 1000f, tracker?.steps, fresh, fixAgeMs ?: 0L)
+        val pod = footPodRun?.podTick(heartRateClockNanos())
+        livePaceTracker.onTick(session.movingTime, session.distance * 1000f, tracker?.steps, fresh, fixAgeMs ?: 0L, pod)
         sessionManager.setLivePace(livePaceTracker.pace())
     }
 
@@ -1569,9 +1677,11 @@ class WorkoutTrackingService : Service() {
      * [GpsLocationProcessor.countSilence].
      */
     private fun countSilenceBySteps() {
-        val tracker = stepTracker?.takeIf { it.isRunning } ?: return
+        val tracker = stepTracker?.takeIf { it.isRunning }
+        val podM = footPodRun?.at(heartRateClockNanos())?.podM
+        if (tracker == null && podM == null) return
         // Monotonic, like the fixes' elapsedRealtime the filter measures a silence against
-        val added = gpsProcessor.countSilence(SystemClock.elapsedRealtime(), tracker.steps, tracker.cadence)
+        val added = gpsProcessor.countSilence(SystemClock.elapsedRealtime(), tracker?.steps, tracker?.cadence, podM)
         sessionManager.setOpenStepMeters(gpsProcessor.pendingStepMeters)
         sessionManager.addStepDistance(added)
     }
@@ -1584,6 +1694,7 @@ class WorkoutTrackingService : Service() {
      * [AutoPauseController], shared with the bench.
      */
     private fun tickAutoPause() {
+        footPodRun?.feed(autoPause, heartRateClockNanos())
         val transition = autoPause.tick(
             manager = sessionManager,
             enabled = userPreferences.autoPause && intervalSegmentsJson.isNullOrBlank(),

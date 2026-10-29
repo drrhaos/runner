@@ -1,7 +1,15 @@
 package com.runner.academy.sensor
 
-/** A kind of external sensor; one paired device per type. */
-enum class SensorType { HEART_RATE }
+/**
+ * A kind of external sensor, by the standard measurement its device sends; one paired device
+ * per type, one device may serve several types.
+ */
+enum class SensorType(val measurement: GattCharacteristic) {
+    HEART_RATE(GattCharacteristic.HEART_RATE_MEASUREMENT),
+
+    /** A foot pod: Running Speed and Cadence `0x1814`. */
+    FOOT_POD(GattCharacteristic.RSC_MEASUREMENT)
+}
 
 /** How a sensor is reachable right now. */
 enum class SensorLink {
@@ -32,8 +40,35 @@ data class SensorStatus(
  * One heart-rate reading at [elapsedNanos] (`SystemClock.elapsedRealtimeNanos`, the clock of
  * location fixes). [bpm] is null when there is no usable value: no skin contact, 0 or an
  * implausible number (see [HeartRateMeasurement.toSample]).
+ *
+ * @param rrMs the packet's RR intervals that are kept, oldest first: none without skin contact,
+ *   only plausible ones ([com.runner.academy.util.RrIntervals.plausible]).
+ * @param rrDropped how many of the packet's RR intervals were not kept (for the diagnostics).
  */
-data class HeartRateSample(val elapsedNanos: Long, val bpm: Int?)
+data class HeartRateSample(
+    val elapsedNanos: Long,
+    val bpm: Int?,
+    val rrMs: List<Int> = emptyList(),
+    val rrDropped: Int = 0
+)
+
+/**
+ * One foot-pod reading at [elapsedNanos] (`SystemClock.elapsedRealtimeNanos`), as the device
+ * measures it: neither the cadence doubling nor the calibration is applied yet. A null field
+ * was not sent or not plausible (see [RscMeasurement.toSample]).
+ *
+ * @param speedMps the device's own, uncalibrated speed.
+ * @param cadence per minute as the device counts it ([RscMeasurement.cadence]).
+ * @param stepM metres per step: half the stride the device sends.
+ * @param running the device says running; false also when it does not tell.
+ */
+data class FootPodSample(
+    val elapsedNanos: Long,
+    val speedMps: Double?,
+    val cadence: Int?,
+    val stepM: Double?,
+    val running: Boolean = false
+)
 
 /**
  * A sensor-link event for the diagnostics log (`{"sensor":"hr","event":..,"status":..}`).

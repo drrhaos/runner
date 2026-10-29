@@ -270,4 +270,37 @@ class AutoPauseDetectorTest {
         assertTrue(events(70..79) { second(it, steps, speed = 0f) }.isEmpty())
         assertEquals(Pause(at(70)), second(80, steps, speed = 0f))
     }
+
+    // The foot pod
+
+    /** A second with a pod reading at [podMps] (cadence 0 when standing) and growing steps. */
+    private fun podSecond(sec: Int, podMps: Double, steps: Int?): AutoPauseEvent? {
+        detector.onPod(at(sec - 0.5), podMps, if (podMps < 0.5) 0f else 170f)
+        return detector.tick(at(sec), steps, gpsLost = false)
+    }
+
+    @Test
+    fun `a fresh pod standing for 10 s pauses, whatever the steps say`() {
+        for (sec in 0..20) assertNull(podSecond(sec, 3.0, steps = sec * 3))
+        val events = (21..40).mapNotNull { podSecond(it, 0.0, steps = it * 3) }
+        assertEquals(listOf<AutoPauseEvent>(Pause(at(20.5))), events)
+    }
+
+    @Test
+    fun `a fresh pod running for 2 s resumes`() {
+        for (sec in 0..10) podSecond(sec, 3.0, steps = null)
+        (11..25).forEach { podSecond(it, 0.0, steps = null) }
+        assertTrue(detector.paused)
+        val events = (26..30).mapNotNull { podSecond(it, 3.0, steps = null) }
+        assertEquals(listOf<AutoPauseEvent>(Resume(at(25.5))), events)
+    }
+
+    @Test
+    fun `a stale pod leaves it to the steps`() {
+        for (sec in 0..5) podSecond(sec, 3.0, steps = sec * 3)
+        // The pod went quiet; the steps keep growing: no pause
+        val steps = runWithSteps(6, 40, stepsAtFrom = 18)
+        assertTrue(steps > 0)
+        assertFalse(detector.paused)
+    }
 }

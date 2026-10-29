@@ -1,6 +1,7 @@
 package com.runner.academy.sensor
 
 import com.runner.academy.util.HeartRates
+import com.runner.academy.util.RrIntervals
 import kotlin.math.roundToInt
 
 /**
@@ -28,12 +29,19 @@ data class HeartRateMeasurement(
     /**
      * The reading as a sample at [elapsedNanos]: no value when the sensor says there is no skin
      * contact, or the value is not a plausible heart rate ([HeartRates.valid]). A sensor that
-     * does not report contact is believed: there is no other signal.
+     * does not report contact is believed: there is no other signal. Its RR intervals are
+     * kept the same way, and only plausible ones ([RrIntervals.plausible]).
      */
-    fun toSample(elapsedNanos: Long): HeartRateSample = HeartRateSample(
-        elapsedNanos,
-        if (contact == Contact.NOT_DETECTED) null else HeartRates.valid(bpm)
-    )
+    fun toSample(elapsedNanos: Long): HeartRateSample {
+        val noContact = contact == Contact.NOT_DETECTED
+        val kept = if (noContact) emptyList() else rrMs.filter(RrIntervals::plausible)
+        return HeartRateSample(
+            elapsedNanos,
+            if (noContact) null else HeartRates.valid(bpm),
+            rrMs = kept,
+            rrDropped = rrMs.size - kept.size
+        )
+    }
 }
 
 /** Decodes Heart Rate Measurement (`0x2A37`) packets of the Bluetooth Heart Rate Service. */
@@ -92,8 +100,4 @@ object HeartRateParser {
 
         return HeartRateMeasurement(bpm, contact, energyKj, rrMs)
     }
-
-    private fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
-
-    private fun ByteArray.u16(at: Int): Int = u8(at) or (u8(at + 1) shl 8)
 }

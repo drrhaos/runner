@@ -40,7 +40,7 @@ class AppContainerSensorTest {
         sensor.acquire("test").release()
 
         assertSame(UnavailableSensorScanner, container.sensorScanner)
-        val failure = runCatching { runBlocking { container.sensorScanner.scan().first() } }.exceptionOrNull()
+        val failure = runCatching { runBlocking { container.sensorScanner.scan(com.runner.academy.sensor.SensorType.HEART_RATE).first() } }.exceptionOrNull()
         assertEquals(ScanFailure.UNSUPPORTED, (failure as ScanException).reason)
     }
 

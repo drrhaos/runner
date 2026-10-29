@@ -29,7 +29,7 @@ class BleGattLinkTest {
             events += event
         }
 
-        override fun onHeartRate(value: ByteArray, elapsedNanos: Long) {
+        override fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long) {
             heartRates += value.toList() to elapsedNanos
         }
 
@@ -62,7 +62,7 @@ class BleGattLinkTest {
         callback.onConnectionStateChange(GATT_SUCCESS, connected = true)
         link.execute(LinkCommand.Discover)
         callback.onServicesDiscovered(GATT_SUCCESS)
-        link.execute(LinkCommand.EnableHrNotify)
+        link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
         callback.onDescriptorWrite(HEART_RATE_MEASUREMENT, GATT_SUCCESS)
         events.clear()
     }
@@ -131,7 +131,7 @@ class BleGattLinkTest {
         link.execute(LinkCommand.Discover)
         assertEquals(listOf("discover"), handle.calls)
         callback.onServicesDiscovered(GATT_SUCCESS)
-        assertEquals(LinkEvent.ServicesOk(hasHrs = true), events.last())
+        assertEquals(LinkEvent.ServicesOk(setOf(SensorType.HEART_RATE)), events.last())
     }
 
     @Test
@@ -140,7 +140,7 @@ class BleGattLinkTest {
         link.execute(LinkCommand.ConnectDirect(addr))
         link.execute(LinkCommand.Discover)
         callback.onServicesDiscovered(GATT_SUCCESS)
-        assertEquals(listOf(LinkEvent.ServicesOk(hasHrs = false)), events)
+        assertEquals(listOf(LinkEvent.ServicesOk(emptySet())), events)
     }
 
     @Test
@@ -157,17 +157,17 @@ class BleGattLinkTest {
         link.execute(LinkCommand.ConnectDirect(addr))
         link.execute(LinkCommand.Discover)
         callback.onServicesDiscovered(GATT_SUCCESS)
-        link.execute(LinkCommand.EnableHrNotify)
+        link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
         assertEquals(listOf("discover", "notify:2a37"), handle.calls)
         callback.onDescriptorWrite(HEART_RATE_MEASUREMENT, GATT_SUCCESS)
-        assertEquals(LinkEvent.NotifyEnabled, events.last())
+        assertEquals(LinkEvent.NotifyEnabled(SensorType.HEART_RATE), events.last())
     }
 
     @Test
     fun `operations queued together run one after another`() {
         link.execute(LinkCommand.ConnectDirect(addr))
         link.execute(LinkCommand.Discover)
-        link.execute(LinkCommand.EnableHrNotify)
+        link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
         assertEquals(listOf("discover"), handle.calls)
         callback.onServicesDiscovered(GATT_SUCCESS)
         assertEquals(listOf("discover", "notify:2a37"), handle.calls)
@@ -184,18 +184,18 @@ class BleGattLinkTest {
     }
 
     @Test
-    fun `a CCCD write that does not start fails`() {
+    fun `a CCCD write of a measurement that does not start fails its type`() {
         link.execute(LinkCommand.ConnectDirect(addr))
         handle.accepts = false
-        link.execute(LinkCommand.EnableHrNotify)
-        assertEquals(listOf(LinkEvent.OpFailed), events)
+        link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
+        assertEquals(listOf(LinkEvent.NotifyFailed(SensorType.HEART_RATE)), events)
     }
 
     @Test
     fun `a disconnect drops the queued operations`() {
         link.execute(LinkCommand.ConnectDirect(addr))
         link.execute(LinkCommand.Discover)
-        link.execute(LinkCommand.EnableHrNotify)
+        link.execute(LinkCommand.EnableNotify(SensorType.HEART_RATE))
         callback.onConnectionStateChange(19, connected = false)
         scheduler.advanceBy(60_000)
         assertEquals(listOf(LinkEvent.Disconnected(19)), events)
@@ -349,7 +349,7 @@ class BleGattLinkTest {
             override fun onEvent(event: LinkEvent) {
                 calledInside = calledInside || inside
             }
-            override fun onHeartRate(value: ByteArray, elapsedNanos: Long) = Unit
+            override fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long) = Unit
             override fun onBattery(percent: Int?) = Unit
             override fun onGattError(status: Int?) = Unit
         })

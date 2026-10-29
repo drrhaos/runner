@@ -301,6 +301,40 @@ class LivePaceTrackerTest {
         assertTrue("weak is still GPS", fresh(1_000L, 1_000L, false, GpsStatus.WEAK))
     }
 
+    @Test
+    fun `a fresh pod gives the pace, calibrated, before GPS`() {
+        var podM = 0f
+        for (sec in 0..30) {
+            if (sec > 0) podM += 3f
+            // GPS says 5:00 min/km, the pod 3 m/s raw × 1.1 = 3.3 m/s
+            tracker.onTick(sec * 1_000L, sec * FIVE_MIN_MPS, null, gpsFresh = true, pod = LivePaceTracker.PodTick(podM, 1.1, approximate = false))
+        }
+        val pace = tracker.pace()!!
+        assertEquals(1_000f / 3.3f / 60f, pace.minPerKm, 0.02f)
+        assertFalse(pace.approximate)
+    }
+
+    @Test
+    fun `an uncalibrated pod's pace is approximate`() {
+        var podM = 0f
+        for (sec in 0..30) {
+            if (sec > 0) podM += 3f
+            tracker.onTick(sec * 1_000L, sec * 3f, null, gpsFresh = true, pod = LivePaceTracker.PodTick(podM, 1.0, approximate = true))
+        }
+        assertTrue(tracker.pace()!!.approximate)
+    }
+
+    @Test
+    fun `a window with a stale pod tick falls back to GPS`() {
+        var podM = 0f
+        for (sec in 0..30) {
+            if (sec > 0) podM += 3f
+            val pod = if (sec == 20) null else LivePaceTracker.PodTick(podM, 1.5, approximate = false)
+            tracker.onTick(sec * 1_000L, sec * FIVE_MIN_MPS, null, gpsFresh = true, pod = pod)
+        }
+        assertPace(5f, tracker.pace(), approximate = false)
+    }
+
     private companion object {
         const val STRIDE_M = 1f
         /** Whole steps: one step either way in a 100-step window is 3 s per km. */

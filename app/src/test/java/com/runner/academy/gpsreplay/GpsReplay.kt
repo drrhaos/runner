@@ -161,8 +161,33 @@ data class SyntheticRun(
      * like the service; null from it: a "no contact" sample. Null: no sensor at all. The raw
      * fixes carry no `hr`.
      */
-    val hrAt: ((Long) -> Int?)? = null
+    val hrAt: ((Long) -> Int?)? = null,
+    /**
+     * The sensor also sends RR intervals: beats of 60 000 / bpm ms at the script's heart rate,
+     * each sample those that ended since the last one; none while there is no contact.
+     */
+    val rr: Boolean = false,
+    /** A foot pod: [SessionReplay] plays it through a fake sensor at 1 Hz (also over pauses); null: none. */
+    val pod: Pod? = null
 ) {
+    /**
+     * The foot pod's script: the true speed times [speedError] (an uncalibrated pod), the run's
+     * cadence (halved when [doubled]: the pod counts one foot), half the stride; silent over
+     * [silentSec] (seconds from the start).
+     */
+    data class Pod(val speedError: Double = 0.9, val doubled: Boolean = false, val silentSec: IntRange? = null)
+
+    /** The pod's reading at [timeMs]: raw speed, cadence as sent, metres per step; null when silent. */
+    fun podAt(timeMs: Long): Triple<Double, Int, Double?>? {
+        val script = pod ?: return null
+        val t = (timeMs - START_TIME) / 1000.0
+        if (script.silentSec?.contains(t.toInt()) == true) return null
+        val trueMps = (movedAt(t + 0.5) - movedAt((t - 0.5).coerceAtLeast(0.0))).coerceAtLeast(0.0)
+        val cadence = stepsAndCadence(t)?.second ?: if (trueMps > 0.5) 170f else 0f
+        val sent = if (script.doubled) cadence / 2f else cadence
+        return Triple(trueMps * script.speedError, kotlin.math.round(sent).toInt(), strideM)
+    }
+
     /**
      * A barometer read at each fix: the true altitude ([elevation]) off by [offsetM] (the
      * weather — never calibrated), drifting [driftMPerHour] over the run, plus white noise of

@@ -77,6 +77,12 @@ data class TrackPoint(
     @SerializedName("pod_mps")
     val podMps: Float? = null,
     /**
+     * The foot pod's own distance since the workout started, at this fix, metres, as sent (not
+     * calibrated; still during a pause); null without one. Bridges a dropped stretch like [steps].
+     */
+    @SerializedName("pod_m")
+    val podM: Float? = null,
+    /**
      * RR intervals that came after the previous point up to this one, milliseconds, oldest
      * first (before the first fix: all in the first point); null when none came.
      */

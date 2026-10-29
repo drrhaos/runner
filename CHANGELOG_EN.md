@@ -12,6 +12,8 @@ Current release: **`v.0.1.7`**.
 - Step length of a FIT file: the average step shows in the cadence card
 - RR intervals of a FIT file (`hrv`, `beat_intervals`) are kept in the track and go into the backup
 - An "HRV · beta" card in the details of a workout with RR intervals: an aerobic threshold estimate (the heart rate and pace where DFA alpha1 falls below 0.75) with an alpha1 chart, the RMSSD of the first 5 minutes and the share of artifacts; above 5 % the estimates are marked unreliable. An estimate, not a medical value
+- The heart-rate sensor's RR intervals are recorded into the track during a workout: none without skin contact or outside 300–2000 ms; the GPS diagnostics log their count and how many were dropped
+- A stretch without GPS counts by steps alone when steps are known, GPS where there is GPS: the straight line from the last point to where the signal came back no longer adds distance not run; the map still connects the stretch
 
 ## 0.1.7 — `v.0.1.7`
 

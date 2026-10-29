@@ -191,7 +191,7 @@ class AddSensorViewModel(
             }
         }
         try {
-            scanner.scan().collect { list ->
+            scanner.scan(SensorType.HEART_RATE).collect { list ->
                 found = list
                 step = AddSensorStep.Scanning(rows(list), msLeft())
             }
@@ -230,7 +230,7 @@ class AddSensorViewModel(
         cancelAll()
         step = AddSensorStep.Probing(device)
         probeJob = viewModelScope.launch {
-            when (val result = scanner.probe(device.address)) {
+            when (val result = scanner.probe(device.address, SensorType.HEART_RATE)) {
                 is ProbeResult.Ok -> {
                     val name = device.name ?: result.name
                     pair(PairedSensor(SensorType.HEART_RATE, device.address, name, wallMs(), null, result.batteryPercent))

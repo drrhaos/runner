@@ -93,6 +93,7 @@ object TrackDataJson {
                 heartRate = HeartRates.valid(obj.number("hr")?.toInt()),
                 stepM = obj.number("step_m")?.toFloat(),
                 podMps = obj.number("pod_mps")?.toFloat(),
+                podM = obj.number("pod_m")?.toFloat(),
                 rr = obj.ints("rr")
             )
         }

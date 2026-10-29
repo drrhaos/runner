@@ -48,6 +48,11 @@ data class WorkoutSession(
      */
     val strideModelState: String? = null,
     /**
+     * The run's frozen foot-pod calibration factor that bridges dropped stretches by the pod's
+     * distance; the save path uses the same one. Null when the run has no foot pod.
+     */
+    val podFactor: Double? = null,
+    /**
      * Step distance already in [distance] that no kept point carries yet (an open silence or
      * false signal, [com.runner.academy.service.GpsLocationProcessor.pendingStepMeters]): saved as
      * the track's tail if the run stops before a fix closes it.
