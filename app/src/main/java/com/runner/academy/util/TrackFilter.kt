@@ -21,14 +21,15 @@ import kotlin.math.max
  *    is not a GPS gap (see [GpsFilter.isGapResume]);
  *  - false-signal detector: only explicit violations are dropped (see [Reason]); doubtful
  *    fixes stay. A stretch of dropped fixes that ends with a good fix more than
- *    [GpsFilter.GAP_RESUME_THRESHOLD_MS] after the anchor is bridged by the straight line
+ *    [GpsFilter.GAP_RESUME_THRESHOLD_MS] after the anchor is bridged
  *    ([Verdict.Accepted.bridgeMeters]); a silence (no usable fixes at all for that long: tunnel,
  *    jamming, GNSS switched off by battery saver) is bridged only with steps, otherwise it
  *    stays a plain gap without distance;
- *  - steps (optional, [stepDistance] + `steps` per fix): a bridge is `max(straight line,
- *    steps × stride)` ([Verdict.Accepted.bridgeFromSteps] when steps win); see [pendingMeters]
- *    for an open episode or silence ([countSilence] while no fix arrives) and
- *    [Verdict.Accepted.leadInMeters] for steps before the first good fix.
+ *  - steps (optional, [stepDistance] + `steps` per fix): with steps a bridge is steps × stride
+ *    ([Verdict.Accepted.bridgeFromSteps]), whatever the straight line says — GPS counts where
+ *    there is GPS, steps where there is none; without steps a dropped stretch takes the straight
+ *    line. See [pendingMeters] for an open episode or silence ([countSilence] while no fix
+ *    arrives) and [Verdict.Accepted.leadInMeters] for steps before the first good fix.
  *
  * Distance bookkeeping: [countedMeters] = [committedMeters] (what the kept points add up to,
  * see [TrackGeometry.totalDistanceMeters]) + [pendingMeters] (steps over an open episode).
@@ -73,8 +74,8 @@ class TrackFilter(
             /** The fix resumes the track after a break (no solid line from the previous point). */
             val afterGap: Boolean,
             /**
-             * Distance from the previous anchor when [afterGap] closes a dropped stretch: the
-             * straight line, or steps × stride when longer ([bridgeFromSteps]).
+             * Distance from the previous anchor when [afterGap] closes a stretch without GPS:
+             * steps × stride when steps are known ([bridgeFromSteps]), else the straight line.
              */
             val bridgeMeters: Float? = null,
             /** [bridgeMeters] came from steps (stored as `source = PEDOMETER`). */
@@ -284,13 +285,21 @@ class TrackFilter(
         }
         // Step distance already counted live (pendingMeters) stays counted
         val byStepsMeters = max(stepsMeters ?: 0f, pendingMeters)
-        // A silence is bridged only by steps, and only past a bridge's length (pending is gated
-        // the same way, so the live and the save path agree); without steps it stays a plain gap
-        val closesSilenceBySteps = gapResume && previous != null && !closesDroppedStretch &&
-            byStepsMeters > MIN_BRIDGE_METERS
-        val bridgeLength = if (closesDroppedStretch || closesSilenceBySteps) max(straightMeters, byStepsMeters) else 0f
-        val bridge = (closesDroppedStretch && bridgeLength > MIN_BRIDGE_METERS) || closesSilenceBySteps
-        val bridgeFromSteps = bridge && byStepsMeters > straightMeters
+        val stepsKnown = stepsMeters != null || pendingMeters > 0f
+        // With steps any stretch without GPS (dropped or silent) is bridged by steps alone: the
+        // straight line from a stale or wrong anchor is no distance run. Without steps a dropped
+        // stretch takes the straight line and a silence stays a plain gap
+        val bridgeLength = when {
+            !gapResume || previous == null -> 0f
+            stepsKnown -> byStepsMeters
+            closesDroppedStretch -> straightMeters
+            else -> 0f
+        }
+        val bridge = gapResume && previous != null && when {
+            stepsKnown -> max(byStepsMeters, straightMeters) > MIN_BRIDGE_METERS
+            else -> closesDroppedStretch && straightMeters > MIN_BRIDGE_METERS
+        }
+        val bridgeFromSteps = bridge && stepsKnown
         val afterGap = gapResume && previous != null && (bridge || !closesDroppedStretch || pausedSinceAnchor)
         val segment = when {
             previous == null -> 0f

@@ -30,8 +30,9 @@ data class TrackPoint(
     @SerializedName("source")
     val source: String = LocationSource.GPS.name,
     /**
-     * Set on an [afterGap] point that closes a dropped (false-signal) stretch: the distance
-     * counted from the previous point (straight line or steps × stride, whichever is longer).
+     * Set on an [afterGap] point that closes a stretch without GPS (dropped fixes or a silence):
+     * the distance counted from the previous point (steps × stride when steps are known, else
+     * the straight line).
      * The step is drawn dashed. Optional: older tracks have none.
      */
     @SerializedName("bridge_m")

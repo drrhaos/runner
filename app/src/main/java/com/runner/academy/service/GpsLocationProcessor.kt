@@ -288,7 +288,7 @@ class GpsLocationProcessor {
             /** Includes [bridgeMeters] when the fix closes a dropped stretch. */
             val segmentDistanceMeters: Float,
             val afterGap: Boolean = false,
-            /** Straight line over a dropped (false-signal) stretch, see [TrackPoint.bridgeMeters]. */
+            /** Distance over a stretch without GPS, see [TrackPoint.bridgeMeters]. */
             val bridgeMeters: Float? = null,
             override val distanceDeltaMeters: Float = segmentDistanceMeters,
             override val trackPoints: MutableList<GeoPoint>,
