@@ -12,6 +12,7 @@ import com.runner.academy.util.ActivityTotals
 import com.runner.academy.util.HeartRates
 import com.runner.academy.util.NotAnActivityException
 import com.runner.academy.util.ParsedActivity
+import com.runner.academy.util.RrIntervals
 import com.runner.academy.util.TrackFileImport
 import com.runner.academy.util.TrackPauses
 import java.io.InputStream
@@ -42,7 +43,9 @@ object FitImporter {
     private const val EVENT = 21
     private const val DEVICE_INFO = 23
     private const val ACTIVITY = 34
-    private val READ = setOf(FILE_ID, SPORT, SESSION, LAP, RECORD, EVENT, DEVICE_INFO, ACTIVITY)
+    private const val HRV = 78
+    private const val BEAT_INTERVALS = 290
+    private val READ = setOf(FILE_ID, SPORT, SESSION, LAP, RECORD, EVENT, DEVICE_INFO, ACTIVITY, HRV, BEAT_INTERVALS)
 
     // file_id fields
     private const val FILE_ID_TYPE = 0
@@ -71,6 +74,15 @@ object FitImporter {
     private const val RECORD_FRACTIONAL_CADENCE = 53
     private const val RECORD_ENHANCED_SPEED = 73
     private const val RECORD_ENHANCED_ALTITUDE = 78
+    private const val RECORD_STEP_LENGTH = 85
+
+    // hrv: RR intervals /1000 s, no time of their own; beat_intervals: a time, its ms, RR in ms
+    private const val HRV_TIME = 0
+    private const val BEATS_TIMESTAMP_MS = 0
+    private const val BEATS_TIME = 1
+
+    /** An hrv message after a longer silence than this starts the beat clock over (a pause). */
+    private const val HRV_RESYNC_MS = 5_000L
 
     // event fields
     private const val EVENT_EVENT = 0
@@ -139,7 +151,8 @@ object FitImporter {
         }
         if (!decoded.intact) Log.w(TAG, "Damaged FIT file$named: importing what was read")
 
-        val (points, timeMissing) = pointsOf(records)
+        val (track, timeMissing) = pointsOf(records)
+        val points = RrIntervals.distribute(track, beatsOf(decoded.messages))
         val pauses = pausesOf(of(EVENT))
         val laps = of(LAP).mapNotNull(::lapOf).sortedBy { it.start }
 
@@ -188,10 +201,50 @@ object FitImporter {
                 afterGap = false,
                 source = LocationSource.GPS.name,
                 cadence = cadenceOf(record.double(RECORD_CADENCE), record.double(RECORD_FRACTIONAL_CADENCE)),
-                heartRate = HeartRates.valid(record.int(RECORD_HEART_RATE))
+                heartRate = HeartRates.valid(record.int(RECORD_HEART_RATE)),
+                // Tenths of a millimetre per step
+                stepM = record.double(RECORD_STEP_LENGTH)?.let { (it / 10_000).toFloat() }?.takeIf { it > 0f }
             )
         }
         return points to timeMissing
+    }
+
+    /**
+     * The timed RR intervals of the file, from the [messages] in file order. A beat_intervals
+     * message names the time its beats start from. An hrv message has no time: its beats go on
+     * from the previous ones, or start at the last time read before it (the record they follow)
+     * when that clock is unset or lags that time by more than [HRV_RESYNC_MS] (a pause).
+     */
+    private fun beatsOf(messages: List<FitMessage>): List<RrIntervals.Beat> {
+        val beats = ArrayList<RrIntervals.Beat>()
+        var lastTime: Long? = null
+        var hrvClock: Long? = null
+
+        /** Adds [intervals] one after another from [from]; returns the end of the last one. */
+        fun addFrom(from: Long, intervals: List<Long>?): Long {
+            var clock = from
+            for (interval in intervals.orEmpty()) {
+                clock += interval
+                beats += RrIntervals.Beat(clock, interval.toInt())
+            }
+            return clock
+        }
+
+        for (message in messages) {
+            when (message.global) {
+                HRV -> {
+                    val anchor = lastTime ?: continue
+                    val from = hrvClock?.takeIf { it >= anchor - HRV_RESYNC_MS } ?: anchor
+                    hrvClock = addFrom(from, message.longs(HRV_TIME))
+                }
+                BEAT_INTERVALS -> {
+                    val second = timeOf(message.long(FitDecoder.TIMESTAMP)) ?: continue
+                    addFrom(second + (message.long(BEATS_TIMESTAMP_MS) ?: 0L), message.longs(BEATS_TIME))
+                }
+                else -> timeOf(message.long(FitDecoder.TIMESTAMP))?.let { lastTime = it }
+            }
+        }
+        return beats
     }
 
     private fun degreesOf(semicircles: Long?): Double? = semicircles?.let { it * SEMICIRCLE_DEG }

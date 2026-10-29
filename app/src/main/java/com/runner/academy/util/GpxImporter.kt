@@ -43,6 +43,7 @@ object GpxImporter {
         var timeMs: Long? = null
         var speed: Float? = null
         var heartRate: Int? = null
+        var cadence: Float? = null
         var inTrkpt = false
 
         var event = parser.eventType
@@ -59,6 +60,7 @@ object GpxImporter {
                         timeMs = null
                         speed = null
                         heartRate = null
+                        cadence = null
                     }
                 }
                 XmlPullParser.TEXT -> text.append(parser.text)
@@ -71,6 +73,8 @@ object GpxImporter {
                         "speed" -> if (inTrkpt) speed = value.toFloatOrNull()
                         // The local name: gpxtpx:hr, ns3:hr and other prefixes alike
                         "hr" -> if (inTrkpt) heartRate = HeartRates.valid(value.toIntOrNull())
+                        // TrackPointExtension cad, or a cadence of another extension: one foot
+                        "cad", "cadence" -> if (inTrkpt) cadence = TrackCadence.ofStrides(value.toDoubleOrNull())
                         "name" -> when (parent) {
                             "trk" -> if (trackName == null) trackName = value
                             "metadata" -> if (metadataName == null) metadataName = value
@@ -98,6 +102,7 @@ object GpxImporter {
                                         altitude = ele,
                                         afterGap = false,
                                         source = LocationSource.GPS.name,
+                                        cadence = cadence,
                                         heartRate = heartRate
                                     )
                                 )

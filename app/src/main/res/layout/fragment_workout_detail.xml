@@ -936,6 +936,84 @@
 
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- ВСР · бета: по RR-интервалам трека, считается при открытии; скрыто без RR. График α1
+         раскрывается кнопкой -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_hrv"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/textView_hrv_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/workout_details_hrv_title"
+                android:textAppearance="@style/TextAppearance.Runner.Body"
+                android:textStyle="bold"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/workout_details_hrv_note"
+                android:textAppearance="@style/TextAppearance.Runner.Caption"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/textView_hrv_threshold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                tools:text="Аэробный порог: 148 уд/мин · 5:32 /км"
+                android:textAppearance="@style/TextAppearance.Runner.Body"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/textView_hrv_rmssd"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                tools:text="RMSSD первых 5 мин: 42 мс"
+                android:textAppearance="@style/TextAppearance.Runner.Body"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/textView_hrv_quality"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                tools:text="Артефакты: 2 %"
+                android:textAppearance="@style/TextAppearance.Runner.Caption"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_hrv_chart"
+                style="@style/Widget.Runner.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/workout_details_hrv_show_chart" />
+
+            <com.github.mikephil.charting.charts.LineChart
+                android:id="@+id/chart_hrv_alpha1"
+                android:layout_width="match_parent"
+                android:layout_height="180dp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
     <!-- График высоты: скрыт целиком, когда высот в точках нет -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_chart_elevation"

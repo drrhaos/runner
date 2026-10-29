@@ -57,7 +57,7 @@ class RoutePreviewTest {
         when (it) {
             is Solid -> "S"
             is Gap -> "G"
-            is Bridge -> if (it.fromPedometer) "P" else "B"
+            is Bridge -> if (it.estimated) "P" else "B"
         }
     }
 
@@ -218,7 +218,7 @@ class RoutePreviewTest {
         val (bridge, stepBridge) = decoded.runs.bridges()
         assertTrue(bridge.to.afterGap)
         assertNotNull(bridge.to.bridgeMeters)
-        assertFalse(bridge.fromPedometer)
-        assertTrue(stepBridge.fromPedometer)
+        assertFalse(bridge.estimated)
+        assertTrue(stepBridge.estimated)
     }
 }

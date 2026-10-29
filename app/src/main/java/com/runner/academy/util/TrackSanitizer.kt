@@ -31,6 +31,8 @@ object TrackSanitizer {
         if (rawPoints.isEmpty()) return emptyList()
         val result = mutableListOf<TrackPoint>()
         val filter = TrackFilter(workoutType, stepDistance)
+        // A dropped fix's RR intervals go into the next kept point
+        val rr = RrIntervals.Carry()
 
         for (point in rawPoints) {
             if (point.afterPause == true) filter.onResume()
@@ -40,11 +42,19 @@ object TrackSanitizer {
                 steps = point.steps,
                 cadence = point.cadence
             )
-            if (verdict is TrackFilter.Verdict.Rejected && verdict.retractStart) result.clear()
-            if (verdict !is TrackFilter.Verdict.Accepted) continue
+            if (verdict is TrackFilter.Verdict.Rejected && verdict.retractStart) {
+                result.forEach(rr::drop)
+                result.clear()
+            }
+            if (verdict !is TrackFilter.Verdict.Accepted) {
+                rr.drop(point)
+                continue
+            }
             // The tail belongs to the last point only
-            result.add(verdict.toTrackPoint(point, firstPoint = result.isEmpty()).copy(tailMeters = null, afterPause = null))
+            val kept = verdict.toTrackPoint(point, firstPoint = result.isEmpty()).copy(tailMeters = null, afterPause = null)
+            result.add(rr.into(kept))
         }
+        rr.closeInto(result)
         val tail = maxOf(tailMeters, rawPoints.last().tailMeters ?: 0f, filter.pendingMeters)
         if (tail > 0f && result.isNotEmpty()) result[result.lastIndex] = result.last().copy(tailMeters = tail)
         return result

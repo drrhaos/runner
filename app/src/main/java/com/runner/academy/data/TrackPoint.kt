@@ -66,7 +66,22 @@ data class TrackPoint(
      * checked by [com.runner.academy.util.HeartRates.valid]); null without a sensor, without contact and on older tracks.
      */
     @SerializedName("hr")
-    val heartRate: Int? = null
+    val heartRate: Int? = null,
+    /**
+     * Length of one step at this fix, metres (a foot pod sends the double step: half of it; a FIT
+     * `step_length`); null without such a sensor and on older tracks.
+     */
+    @SerializedName("step_m")
+    val stepM: Float? = null,
+    /** Speed of the foot pod at this fix, m/s, as sent (not calibrated); null without one. */
+    @SerializedName("pod_mps")
+    val podMps: Float? = null,
+    /**
+     * RR intervals that came after the previous point up to this one, milliseconds, oldest
+     * first (before the first fix: all in the first point); null when none came.
+     */
+    @SerializedName("rr")
+    val rr: List<Int>? = null
 )
 
 /**

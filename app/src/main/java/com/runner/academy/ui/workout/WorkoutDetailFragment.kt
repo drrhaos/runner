@@ -28,7 +28,9 @@ import com.runner.academy.ui.records.SavedRunCongratulation
 import com.runner.academy.util.DisplayTrack
 import com.runner.academy.util.ErrorHandler
 import com.runner.academy.util.HrMax
+import com.runner.academy.util.TrackCadence
 import com.runner.academy.util.TrackHeartRate
+import com.runner.academy.util.hrv.HrvAnalysis
 import com.runner.academy.util.ShareExports
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,6 +75,7 @@ class WorkoutDetailFragment : Fragment() {
     private var exportManager: ExportManager? = null
     private var statsDisplay: DetailStatsDisplay? = null
     private var hrZonesCard: HrZonesCard? = null
+    private var hrvCard: HrvCard? = null
 
     /** The current HRmax, read when the view is made: the zones of an old workout follow it. */
     private var hrMax: HrMax? = null
@@ -130,6 +133,16 @@ class WorkoutDetailFragment : Fragment() {
             title = binding.textViewHrZonesTitle,
             basis = binding.textViewHrZonesBasis,
             rowsContainer = binding.layoutHrZoneRows
+        )
+        hrvCard = HrvCard(
+            card = binding.cardHrv,
+            title = binding.textViewHrvTitle,
+            threshold = binding.textViewHrvThreshold,
+            rmssd = binding.textViewHrvRmssd,
+            quality = binding.textViewHrvQuality,
+            chartButton = binding.buttonHrvChart,
+            chart = binding.chartHrvAlpha1,
+            drawChart = { chart, alpha1 -> chartRenderer?.drawAlpha1(chart, alpha1) }
         )
 
         setupClickListeners()
@@ -351,6 +364,7 @@ class WorkoutDetailFragment : Fragment() {
                             currentTrackHasAltitude = false
                             excludeRow = ExcludeFromRecordsRow.Hidden
                             hrZonesCard?.show(HrZonesDisplay.None)
+                            hrvCard?.show(HrvDisplay.None)
                             showCadence(workout)
                             showHeartRate(workout)
                             showElevation(workout)
@@ -408,7 +422,7 @@ class WorkoutDetailFragment : Fragment() {
                         val hrMax = hrMax
                         val scan = withContext(Dispatchers.Default) {
                             TrackScan(
-                                hasSteps = cleanedTrackData.points.any { it.steps != null },
+                                hasSteps = TrackCadence.hasData(cleanedTrackData.points),
                                 hasHeartRate = cleanedTrackData.points.any { it.heartRate != null },
                                 // GPS, file or barometer altitudes: a barometric track may have no GPS ones
                                 hasAltitude = ElevationSource.of(cleanedTrackData) != ElevationSource.NONE,
@@ -417,6 +431,10 @@ class WorkoutDetailFragment : Fragment() {
                                 hrZones = HrZonesDisplay.of(
                                     hrMax,
                                     hrMax?.let { TrackHeartRate.timeInZones(cleanedTrackData.points, cleanedTrackData.pauses, it.zones) }
+                                ),
+                                hrv = HrvDisplay.of(
+                                    HrvAnalysis.of(cleanedTrackData.points, cleanedTrackData.pauses),
+                                    cleanedTrackData.points.first().timestamp
                                 )
                             )
                         }
@@ -427,6 +445,7 @@ class WorkoutDetailFragment : Fragment() {
                         currentTrackHasAltitude = scan.hasAltitude
                         excludeRow = scan.excludeRow
                         hrZonesCard?.show(scan.hrZones)
+                        hrvCard?.show(scan.hrv)
                         mapManager?.displayTrack(cleanedTrackData)
                         chartRenderer?.updateAllCharts(cleanedTrackData)
                         currentWorkout?.let {
@@ -522,6 +541,7 @@ class WorkoutDetailFragment : Fragment() {
         exportManager = null
         statsDisplay = null
         hrZonesCard = null
+        hrvCard = null
         mapManager = null
         _binding = null
     }
@@ -586,7 +606,8 @@ class WorkoutDetailFragment : Fragment() {
         val hasHeartRate: Boolean,
         val hasAltitude: Boolean,
         val excludeRow: ExcludeFromRecordsRow,
-        val hrZones: HrZonesDisplay
+        val hrZones: HrZonesDisplay,
+        val hrv: HrvDisplay
     )
 
     private fun deleteWorkout() {

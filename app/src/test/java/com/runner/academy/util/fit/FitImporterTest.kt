@@ -325,4 +325,64 @@ class FitImporterTest {
 
         assertEquals(0.2f, workout.distance, 1e-4f)
     }
+
+    @Test
+    fun `the step length of a record is one step in metres`() {
+        val writer = FitTestWriter()
+            .fileId()
+            .record(start, 55.0, 37.0, stepLengthMm = 1123.4)
+            .record(start + 1000, 55.0001, 37.0)
+
+        val points = activity(writer.bytes()).points
+
+        assertEquals(1.1234f, points[0].stepM!!, 1e-4f)
+        assertNull(points[1].stepM)
+    }
+
+    @Test
+    fun `hrv intervals follow the records they come after`() {
+        val writer = FitTestWriter()
+            .fileId()
+            .record(start, 55.0, 37.0)
+            .hrv(0.5, 0.5)
+            .record(start + 1000, 55.0001, 37.0)
+            .hrv(0.4, 0.6, null)
+            .record(start + 2000, 55.0002, 37.0)
+
+        val points = activity(writer.bytes()).points
+
+        assertEquals(listOf(null, listOf(500, 500), listOf(400, 600)), points.map { it.rr })
+    }
+
+    @Test
+    fun `the hrv clock starts over after a pause`() {
+        // 60 s without beats (the timer stopped): the next ones belong after the pause
+        val writer = FitTestWriter()
+            .fileId()
+            .record(start, 55.0, 37.0)
+            .hrv(0.5, 0.5)
+            .record(start + 1000, 55.0001, 37.0)
+            .record(start + 61_000, 55.0002, 37.0)
+            .hrv(0.5)
+            .record(start + 62_000, 55.0003, 37.0)
+
+        val points = activity(writer.bytes()).points
+
+        assertEquals(listOf(null, listOf(500, 500), null, listOf(500)), points.map { it.rr })
+    }
+
+    @Test
+    fun `beat intervals carry their own time, implausible ones are dropped`() {
+        val writer = FitTestWriter()
+            .fileId()
+            .record(start, 55.0, 37.0)
+            .record(start + 1000, 55.0001, 37.0)
+            .record(start + 2000, 55.0002, 37.0)
+            .beatIntervals(start - 1000, 450, 250, 500, 2500)
+
+        val points = activity(writer.bytes()).points
+
+        // Beats end at −550 (before the first point: into it), −300 (250 ms, dropped), +200, +2700 (too long)
+        assertEquals(listOf(listOf(450), listOf(500), null), points.map { it.rr })
+    }
 }

@@ -66,6 +66,31 @@ class FitDecoderTest {
     }
 
     @Test
+    fun `an integer array keeps its valid elements in order`() {
+        val bytes = FitTestWriter()
+            .define(0, 78, listOf(Field(0, 8, UINT16), Field(1, 1, UINT8)))
+            .data(0, listOf(412, null, 398, 405), 7)
+            .bytes()
+
+        val message = decode(bytes).messages.single()
+
+        assertEquals(listOf(412L, 398L, 405L), message.longs(0))
+        // An array is no single value
+        assertNull(message.long(0))
+        assertEquals(listOf(7L), message.longs(1))
+    }
+
+    @Test
+    fun `an array of nothing but invalid values is no field`() {
+        val bytes = FitTestWriter()
+            .define(0, 78, listOf(Field(0, 4, UINT16)))
+            .data(0, listOf(null, null))
+            .bytes()
+
+        assertNull(decode(bytes).messages.single().longs(0))
+    }
+
+    @Test
     fun `reads big-endian definitions`() {
         val bytes = FitTestWriter(bigEndian = true)
             .define(0, 20, listOf(Field(253, 4, UINT32), Field(2, 2, UINT16)))
