@@ -14,21 +14,29 @@ plugins {
     id("jacoco")
 }
 
+/** The last two digits of a release's versionCode, above all of its alphas */
+val RELEASE_STAGE = 99
+
 /**
  * Monotonic versionCode from a release versionName MAJOR.MINOR.PATCH[aN]
- * (CI strips the tag prefix: v.0.1.2a1 → 0.1.2a1). The aN suffix is a fix released
- * after the base version, so it sorts above it: 0.1.2 → 10200, 0.1.2a1 → 10201.
+ * (CI strips the tag prefix: v.0.1.8a1 → 0.1.8a1). The aN suffix is alpha N of the coming
+ * version, so it sorts below it: 0.1.8a1 → 10801, 0.1.8a2 → 10802, 0.1.8 → 10899.
+ * Releases up to 0.1.7 used PATCH*100 (0.1.7 → 10700), which every later code is above.
  * Fails the build on any other shape so a release can never ship with versionCode 1.
  */
 fun versionCodeFromName(name: String): Int {
     val match = requireNotNull(Regex("""^(\d+)\.(\d+)\.(\d+)(?:a(\d+))?$""").matchEntire(name)) {
         "versionName '$name' must look like MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCHaN"
     }
-    val (major, minor, patch, fix) = match.destructured.toList().map { it.toIntOrNull() ?: 0 }
-    require(minor < 100 && patch < 100 && fix < 100) {
-        "versionName '$name': minor, patch and fix number must be < 100"
+    val (major, minor, patch) = match.destructured.toList().take(3).map { it.toInt() }
+    val alpha = match.groupValues[4].toIntOrNull()
+    require(minor < 100 && patch < 100) {
+        "versionName '$name': minor and patch number must be < 100"
     }
-    return major * 1_000_000 + minor * 10_000 + patch * 100 + fix
+    require(alpha == null || alpha in 1..RELEASE_STAGE - 1) {
+        "versionName '$name': alpha number must be 1..${RELEASE_STAGE - 1}"
+    }
+    return major * 1_000_000 + minor * 10_000 + patch * 100 + (alpha ?: RELEASE_STAGE)
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")

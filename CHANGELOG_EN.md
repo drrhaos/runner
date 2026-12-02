@@ -2,11 +2,11 @@
 
 🇬🇧 English | [🇷🇺 Русский](CHANGELOG.md)
 
-Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `versionName` = `X.Y.Z`).
+Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `versionName` = `X.Y.Z`). From 0.1.8 on, `X.Y.ZaN` is alpha N of the coming `X.Y.Z` for those who want to try it early; GitHub marks it a pre-release, and `X.Y.Z` installs over it. Earlier `aN` versions came after their version (`0.1.2a1`, `0.1.5a1`–`a11`).
 
 Current release: **`v.0.1.7`**.
 
-## Unreleased
+## 0.1.8a1 — `v.0.1.8a1`
 
 - Per-point cadence of files: the GPX (`cad`) and TCX (`RunCadence`) imports read it, the GPX export writes it; the average cadence is now computed for workouts without the phone's step sensor too (FIT, GPX, TCX imports)
 - Step length of a FIT file: the average step shows in the cadence card
