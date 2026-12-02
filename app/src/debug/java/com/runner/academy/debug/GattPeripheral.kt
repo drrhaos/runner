@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -291,7 +292,7 @@ class GattPeripheral(private val context: Context, private val onStatus: (Status
         while (!sending) {
             val n = outbox.removeFirstOrNull() ?: return
             val started = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                s.notifyCharacteristicChanged(n.device, n.characteristic, n.indicate, n.value) == BluetoothGatt.GATT_SUCCESS
+                s.notifyCharacteristicChanged(n.device, n.characteristic, n.indicate, n.value) == BluetoothStatusCodes.SUCCESS
             } else {
                 n.characteristic.value = n.value
                 s.notifyCharacteristicChanged(n.device, n.characteristic, n.indicate)
