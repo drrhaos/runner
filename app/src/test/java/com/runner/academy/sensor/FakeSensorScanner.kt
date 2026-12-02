@@ -17,16 +17,21 @@ class FakeSensorScanner : SensorScanner {
         private set
 
     val probed = mutableListOf<String>()
+
+    /** The type of each [scan] and [probe], in order. */
+    val types = mutableListOf<SensorType>()
     var probeResult = CompletableDeferred<ProbeResult>()
 
     override fun waitBeforeScanMs(): Long = waitMs
 
-    override fun scan(): Flow<List<FoundSensor>> {
+    override fun scan(type: SensorType): Flow<List<FoundSensor>> {
+        types += type
         scansStarted++
         return scans.removeFirstOrNull() ?: finding()
     }
 
-    override suspend fun probe(address: String): ProbeResult {
+    override suspend fun probe(address: String, type: SensorType): ProbeResult {
+        types += type
         probed += address
         return probeResult.await()
     }

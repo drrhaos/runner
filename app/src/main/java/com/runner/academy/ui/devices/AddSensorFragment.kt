@@ -218,7 +218,7 @@ class AddSensorFragment : Fragment() {
         val b = binding
         val name = nameOf(step.device)
         b.textViewError.text = when (step.reason) {
-            ProbeFailure.NOT_HEART_RATE_SENSOR -> getString(R.string.add_sensor_probe_not_hr, name)
+            ProbeFailure.MISSING_SERVICE -> getString(R.string.add_sensor_probe_not_hr, name)
             ProbeFailure.BLUETOOTH_OFF -> getString(R.string.add_sensor_error_bluetooth_off)
             ProbeFailure.UNREACHABLE, ProbeFailure.NO_PERMISSION -> getString(R.string.add_sensor_probe_unreachable, name)
         }

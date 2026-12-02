@@ -10,8 +10,9 @@ import com.runner.academy.data.knownAltitude
  * stored in the database (outliers dropped, near-duplicates merged, GPS gaps flagged), with the
  * same per-run [TrackFilter] the live path uses.
  *
- * Steps and cadence come from the raw points; with the run's [StepDistanceEstimator] (the
- * same frozen one the live path used) dropped stretches are bridged by steps exactly as live.
+ * Steps, cadence and the foot pod's distance come from the raw points; with the run's
+ * [StepDistanceEstimator] and pod factor (the same frozen ones the live path used) dropped
+ * stretches are bridged exactly as live.
  *
  * Shared by [com.runner.academy.ui.tracking.WorkoutTrackingViewModel] and the GPS replay tests.
  */
@@ -26,11 +27,14 @@ object TrackSanitizer {
         rawPoints: List<TrackPoint>,
         workoutType: WorkoutType,
         stepDistance: StepDistanceEstimator? = null,
-        tailMeters: Float = 0f
+        tailMeters: Float = 0f,
+        podFactor: Double? = null
     ): List<TrackPoint> {
         if (rawPoints.isEmpty()) return emptyList()
         val result = mutableListOf<TrackPoint>()
-        val filter = TrackFilter(workoutType, stepDistance)
+        val filter = TrackFilter(workoutType, stepDistance, podFactor)
+        // A dropped fix's RR intervals go into the next kept point
+        val rr = RrIntervals.Carry()
 
         for (point in rawPoints) {
             if (point.afterPause == true) filter.onResume()
@@ -38,13 +42,22 @@ object TrackSanitizer {
                 toLocation(point),
                 forceGapResume = point.afterGap,
                 steps = point.steps,
-                cadence = point.cadence
+                cadence = point.cadence,
+                podM = point.podM
             )
-            if (verdict is TrackFilter.Verdict.Rejected && verdict.retractStart) result.clear()
-            if (verdict !is TrackFilter.Verdict.Accepted) continue
+            if (verdict is TrackFilter.Verdict.Rejected && verdict.retractStart) {
+                result.forEach(rr::drop)
+                result.clear()
+            }
+            if (verdict !is TrackFilter.Verdict.Accepted) {
+                rr.drop(point)
+                continue
+            }
             // The tail belongs to the last point only
-            result.add(verdict.toTrackPoint(point, firstPoint = result.isEmpty()).copy(tailMeters = null, afterPause = null))
+            val kept = verdict.toTrackPoint(point, firstPoint = result.isEmpty()).copy(tailMeters = null, afterPause = null)
+            result.add(rr.into(kept))
         }
+        rr.closeInto(result)
         val tail = maxOf(tailMeters, rawPoints.last().tailMeters ?: 0f, filter.pendingMeters)
         if (tail > 0f && result.isNotEmpty()) result[result.lastIndex] = result.last().copy(tailMeters = tail)
         return result

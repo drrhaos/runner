@@ -39,6 +39,9 @@ class AndroidBle private constructor(private val context: Context, val adapter: 
         elapsedNanos = SystemClock::elapsedRealtimeNanos
     )
 
+    /** The Bluetooth switch broadcasts, on the BLE thread. */
+    fun adapterWatch(): AdapterStateWatch = AndroidAdapterWatch(context, handler)
+
     fun canConnect(): Boolean = SensorPermissionPolicy.canConnect(
         Build.VERSION.SDK_INT, granted(SensorPermissionPolicy.connectPermissions(Build.VERSION.SDK_INT))
     )

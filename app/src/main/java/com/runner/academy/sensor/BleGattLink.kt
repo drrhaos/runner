@@ -5,7 +5,6 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGatt.GATT_SUCCESS
 import android.bluetooth.BluetoothGattCharacteristic
 import com.runner.academy.sensor.GattCharacteristic.Companion.BATTERY_LEVEL
-import com.runner.academy.sensor.GattCharacteristic.Companion.HEART_RATE_MEASUREMENT
 
 /**
  * Carries out a [ConnectionMachine]'s commands for one device and reports back what the radio
@@ -35,8 +34,8 @@ interface GattLink {
         /** Feed it to the machine. */
         fun onEvent(event: LinkEvent)
 
-        /** A Heart Rate Measurement packet, notified at [elapsedNanos]. Comes after [LinkEvent.Sample]. */
-        fun onHeartRate(value: ByteArray, elapsedNanos: Long)
+        /** A measurement packet of [type], notified at [elapsedNanos]. Comes after [LinkEvent.Sample]. */
+        fun onMeasurement(type: SensorType, value: ByteArray, elapsedNanos: Long)
 
         /** A battery level read or notified; null: the device has none or the read failed. */
         fun onBattery(percent: Int?)
@@ -68,7 +67,7 @@ object BluetoothStates {
  * The [GattLink] over a [GattConnector]:
  * - `Close` is `close()` of the GATT object (a bare `disconnect()` leaks the client slot and
  *   is what makes the stack answer 133 later); a connect closes the previous object first.
- * - `Discover`, `EnableHrNotify` (the CCCD `0x2902` of `0x2A37`) and `ReadBattery` (`0x2A19`,
+ * - `Discover`, `EnableNotify` (the CCCD `0x2902` of a type's measurement) and `ReadBattery` (`0x2A19`,
  *   then its notifications when it has them) go through a [GattOpQueue]: one at a time, 5 s each.
  * - `Schedule`/`Cancel` are delayed tasks on the BLE thread that come back as [LinkEvent.Timeout].
  * - Callbacks of a closed connection are dropped: each connect starts a new generation.
@@ -108,7 +107,7 @@ class BleGattLink(
             is LinkCommand.ConnectDirect -> connect(command.address, autoConnect = false)
             is LinkCommand.ConnectAuto -> connect(command.address, autoConnect = true)
             LinkCommand.Discover -> queue.add(GattOp.Discover)
-            LinkCommand.EnableHrNotify -> queue.add(GattOp.EnableNotify(HEART_RATE_MEASUREMENT))
+            is LinkCommand.EnableNotify -> queue.add(GattOp.EnableNotify(command.type.measurement))
             LinkCommand.ReadBattery -> readBattery()
             is LinkCommand.Schedule -> {
                 val token = timerToken(command.id)
@@ -168,7 +167,7 @@ class BleGattLink(
             onGattError(status)
             when {
                 // A battery failure is harmless: the heart rate works without it
-                !battery -> onEvent(LinkEvent.OpFailed)
+                !battery -> onEvent(failedEvent(op))
                 op is GattOp.Read -> onBattery(null)
             }
         }
@@ -200,13 +199,13 @@ class BleGattLink(
 
         override fun onServicesDiscovered(status: Int) {
             if (!current || !queue.finish(GattOp.Discover, status)) return
-            val hasHrs = gatt?.properties(HEART_RATE_MEASUREMENT) != null
-            deliver(gen) { onEvent(LinkEvent.ServicesOk(hasHrs)) }
+            val found = SensorType.entries.filter { gatt?.properties(it.measurement) != null }.toSet()
+            deliver(gen) { onEvent(LinkEvent.ServicesOk(found)) }
         }
 
         override fun onDescriptorWrite(characteristic: GattCharacteristic, status: Int) {
             if (!current || !queue.finish(GattOp.EnableNotify(characteristic), status)) return
-            if (characteristic == HEART_RATE_MEASUREMENT) deliver(gen) { onEvent(LinkEvent.NotifyEnabled) }
+            typeOf(characteristic)?.let { type -> deliver(gen) { onEvent(LinkEvent.NotifyEnabled(type)) } }
         }
 
         override fun onCharacteristicRead(characteristic: GattCharacteristic, value: ByteArray, status: Int) {
@@ -222,15 +221,15 @@ class BleGattLink(
 
         override fun onCharacteristicChanged(characteristic: GattCharacteristic, value: ByteArray) {
             if (!current) return
-            when (characteristic) {
-                HEART_RATE_MEASUREMENT -> {
-                    val at = elapsedNanos()
-                    deliver(gen) {
-                        onEvent(LinkEvent.Sample)
-                        onHeartRate(value, at)
-                    }
-                }
-                BATTERY_LEVEL -> batteryPercent(value)?.let { deliver(gen) { onBattery(it) } }
+            if (characteristic == BATTERY_LEVEL) {
+                batteryPercent(value)?.let { deliver(gen) { onBattery(it) } }
+                return
+            }
+            val type = typeOf(characteristic) ?: return
+            val at = elapsedNanos()
+            deliver(gen) {
+                onEvent(LinkEvent.Sample)
+                onMeasurement(type, value, at)
             }
         }
 
@@ -243,6 +242,15 @@ class BleGattLink(
     companion object {
         /** The status of a connect that did not even start (`BluetoothGatt.GATT_FAILURE`). */
         const val GATT_FAILURE = BluetoothGatt.GATT_FAILURE
+
+        /** A measurement's notifications failing is that type's; anything else fails the setup. */
+        private fun failedEvent(op: GattOp): LinkEvent =
+            (op as? GattOp.EnableNotify)?.let { typeOf(it.characteristic) }?.let { LinkEvent.NotifyFailed(it) }
+                ?: LinkEvent.OpFailed
+
+        /** The sensor type whose measurement [characteristic] is; null for another one. */
+        private fun typeOf(characteristic: GattCharacteristic): SensorType? =
+            SensorType.entries.firstOrNull { it.measurement == characteristic }
 
         /** Battery Level is one byte, 0–100 %. */
         private fun batteryPercent(value: ByteArray): Int? =

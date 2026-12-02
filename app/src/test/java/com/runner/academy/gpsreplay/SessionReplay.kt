@@ -8,7 +8,11 @@ import com.runner.academy.data.PauseInterval
 import com.runner.academy.data.TrackPoint
 import com.runner.academy.data.Workout
 import com.runner.academy.data.WorkoutType
+import com.runner.academy.sensor.FakeFootPodSensor
 import com.runner.academy.sensor.FakeHeartRateSensor
+import com.runner.academy.sensor.PodCalibration
+import com.runner.academy.service.FootPodRun
+import com.runner.academy.service.FootPodTracker
 import com.runner.academy.sensor.SensorLink
 import com.runner.academy.service.ActiveWorkoutCheckpoint
 import com.runner.academy.service.AutoPauseController
@@ -53,7 +57,9 @@ data class ReplaySettings(
     /** The voice settings the service reads on each tick; on by default on the bench. */
     val voice: VoiceSettings = VoiceSettings.DEFAULT.copy(enabled = true),
     /** `userPreferences.hrZones()` for the target check; null: the zones are off. */
-    val zones: HrZones? = null
+    val zones: HrZones? = null,
+    /** The foot pod's stored calibration at the start ([SyntheticRun.pod]); null: none yet. */
+    val podCalibration: PodCalibration? = null
 ) {
     val hasSegments: Boolean get() = intervals || !segments.isNullOrEmpty()
 }
@@ -92,7 +98,9 @@ data class SessionReplayResult(
     /** The current-pace tile on each tick of the timer: (ms since the start, pace). */
     val livePace: List<Pair<Long, LivePace?>> = emptyList(),
     /** What the segment bar and the target indicator show on each tick: (ms since the start, state). */
-    val interval: List<Pair<Long, IntervalLive?>> = emptyList()
+    val interval: List<Pair<Long, IntervalLive?>> = emptyList(),
+    /** What the foot pod's calibration kept, in order (the first at once, the run's at Stop). */
+    val podCalibrations: List<PodCalibration> = emptyList()
 )
 
 /**
@@ -193,10 +201,11 @@ object SessionReplay {
             }
             // The sensor notifies once a second, pauses included (the service keeps the lease)
             live.heartRateSample(now, sinceStartMs = now - start)
+            live.podSample(now)
             while (fixes.isNotEmpty() && fixes.first().timestamp < now + TICK_MS) {
                 val fix = fixes.removeFirst()
                 // Delivered without batching: received in the second of its own time
-                if (live.tracking) live.onFix(fix, receivedAt = maxOf(now, fix.timestamp))
+                if (live.tracking) live.onFix(fix, receivedAt = maxOf(now, fix.timestamp)) else live.onPausedFix(fix)
             }
         }
         return live.stop(start + stopSec * TICK_MS)
@@ -262,17 +271,73 @@ object SessionReplay {
             heartRate = HeartRateTracker(hrSensor, clockNanos = { hrNowNanos }, scope = hrScope).also { it.start() }
         }
 
-        /** The sensor's sample of second [now]. */
+        /** Where the last RR beat of [SyntheticRun.rr] ended, ms. */
+        private var beatClock: Long? = null
+
+        /** The sensor's sample of second [now], with the beats that ended since the last one. */
         fun heartRateSample(now: Long, sinceStartMs: Long) {
             val script = run.hrAt ?: return
             hrNowNanos = now * NANOS_PER_MS
-            hrSensor.emit(script(sinceStartMs), atNanos = now * NANOS_PER_MS)
+            val bpm = script(sinceStartMs)
+            val rr = ArrayList<Int>()
+            if (run.rr && bpm != null) {
+                val interval = 60_000 / bpm
+                var clock = beatClock ?: now
+                while (clock + interval <= now) {
+                    clock += interval
+                    rr += interval
+                }
+                beatClock = clock
+            } else {
+                beatClock = null
+            }
+            hrSensor.emit(bpm, atNanos = now * NANOS_PER_MS, rrMs = rr)
         }
 
-        /** The process dies: its tracker and lease with it. */
+        /**
+         * The paired foot pod ([SyntheticRun.pod]) and the service's [FootPodRun] on it: like
+         * `startFootPod()`; what it learns goes to [podCalibrations].
+         */
+        private val podSensor = FakeFootPodSensor(SensorLink.CONNECTED)
+        var footPod: FootPodRun? = null
+            private set
+        val podCalibrations = mutableListOf<PodCalibration>()
+        private var storedCalibration = settings.podCalibration
+
+        private fun startFootPod(initialPodM: Double = 0.0, frozenFactor: Double? = null): FootPodRun? {
+            footPod?.stop()
+            footPod = null
+            if (run.pod == null) return null
+            val tracker = FootPodTracker(
+                podSensor,
+                cadenceDoubled = run.pod.doubled,
+                phoneCadence = { null },
+                onCadenceDoubled = {},
+                clockNanos = { hrNowNanos },
+                scope = hrScope
+            )
+            return FootPodRun(tracker, storedCalibration, frozenFactor) { calibration ->
+                storedCalibration = calibration
+                podCalibrations += calibration
+            }.also {
+                it.start(initialPodM)
+                footPod = it
+            }
+        }
+
+        /** The pod's reading of second [now]. */
+        fun podSample(now: Long) {
+            val (speed, cadence, stride) = run.podAt(now) ?: return
+            hrNowNanos = now * NANOS_PER_MS
+            podSensor.emit(now * NANOS_PER_MS, speedMps = speed, cadence = cadence, stepM = stride)
+        }
+
+        /** The process dies: its trackers and leases with it. */
         fun kill() {
             heartRate?.stop()
             heartRate = null
+            footPod?.stop()
+            footPod = null
         }
 
         private fun sensorSteps(timeMs: Long): Pair<Int, Float?>? =
@@ -286,10 +351,11 @@ object SessionReplay {
             lastAnyFixMs = 0L
             watchdogTicks = 0
             autoPause.reset()
-            processor.reset(workoutType = settings.type, stepDistance = settings.stepDistance)
+            val podFactor = startFootPod()?.bridgeFactor
+            processor.reset(workoutType = settings.type, stepDistance = settings.stepDistance, podFactor = podFactor)
             livePaceTracker = LivePaceTracker(settings.stepDistance)
             startHeartRate()
-            manager.startNewSession(initialGpsStatus = GpsStatus.SEARCHING, now = now)
+            manager.startNewSession(initialGpsStatus = GpsStatus.SEARCHING, podFactor = podFactor, now = now)
             tracking = true
         }
 
@@ -299,8 +365,10 @@ object SessionReplay {
          */
         fun tick(now: Long) {
             if (++watchdogTicks % WATCHDOG_EVERY_TICKS == 0) watchdog(now)
-            trackerSteps(now)?.let { (steps, cadence) ->
-                val added = processor.countSilence(now, steps, cadence)
+            val steps = trackerSteps(now)
+            val podM = footPod?.at(now * NANOS_PER_MS)?.podM
+            if (steps != null || podM != null) {
+                val added = processor.countSilence(now, steps?.first, steps?.second, podM)
                 manager.setOpenStepMeters(processor.pendingStepMeters)
                 manager.addStepDistance(added)
             }
@@ -321,7 +389,8 @@ object SessionReplay {
                 val fixAgeMs = lastGoodFixMs.takeIf { it > 0L }?.let { now - it }
                 val fresh = LivePaceTracker.isGpsFresh(fixAgeMs, REQUEST_INTERVAL_MS, processor.inFalseSignal, session.gpsStatus)
                 val steps = trackerSteps(now)
-                livePaceTracker.onTick(session.movingTime, session.distance * 1000f, steps?.first, fresh, fixAgeMs ?: 0L)
+                val pod = footPod?.podTick(now * NANOS_PER_MS)
+                livePaceTracker.onTick(session.movingTime, session.distance * 1000f, steps?.first, fresh, fixAgeMs ?: 0L, pod)
                 manager.setLivePace(livePaceTracker.pace())
             }
             paces += (now - run.startTimeMs) to manager.getSession().livePace
@@ -374,6 +443,7 @@ object SessionReplay {
          * the live state at that moment.
          */
         private fun tickAutoPause(now: Long) {
+            footPod?.feed(autoPause, now * NANOS_PER_MS)
             autoPause.tick(
                 manager = manager,
                 enabled = autoPauseOn && !settings.hasSegments,
@@ -383,12 +453,18 @@ object SessionReplay {
             )
         }
 
+        /** The paused branch of `updateLocation`: the beats of the pause belong to no point. */
+        fun onPausedFix(fix: TrackPoint) {
+            heartRate?.takeRr(fix.timestamp * NANOS_PER_MS)
+        }
+
         /** The tracking branch of `updateLocation`, the fix received at [receivedAt]. */
         fun onFix(fix: TrackPoint, receivedAt: Long) {
             val session = manager.getSession()
             val location = TrackSanitizer.toLocation(fix)
             val steps = if (settings.stepsAvailable) fix.steps?.let { it - droppedSteps } else null
-            val cadence = if (settings.stepsAvailable) fix.cadence else null
+            val pod = footPod?.at(fix.timestamp * NANOS_PER_MS)
+            val cadence = pod?.cadence ?: if (settings.stepsAvailable) fix.cadence else null
             val result = processor.processLocation(
                 location,
                 session.trackPoints.toMutableList(),
@@ -399,7 +475,9 @@ object SessionReplay {
                 cadence = cadence,
                 baroM = if (settings.barometerAvailable) fix.baroM else null,
                 // `updateLocation`: the value at the fix's own time (elapsedRealtime = its time here)
-                heartRate = heartRate?.bpmAt(fix.timestamp * NANOS_PER_MS)
+                heartRate = heartRate?.bpmAt(fix.timestamp * NANOS_PER_MS),
+                rr = heartRate?.takeRr(fix.timestamp * NANOS_PER_MS)?.intervals,
+                pod = pod
             )
             manager.setOpenStepMeters(processor.pendingStepMeters)
             val good = when (result) {
@@ -411,14 +489,17 @@ object SessionReplay {
             if (good) lastGoodFixMs = receivedAt
             autoPause.onFix(fix.timestamp, if (location.hasSpeed()) location.speed else null, usable = good)
             when (result) {
-                is GpsLocationProcessor.ProcessResult.Accepted -> manager.updateMetricsFromLocation(
-                    segmentDistanceMeters = result.distanceDeltaMeters,
-                    trackPoints = result.trackPoints,
-                    trackDataPoints = result.trackDataPoints,
-                    rawTrackDataPoints = result.rawTrackDataPoints,
-                    currentLocation = result.filteredLocation,
-                    gpsStatus = GpsStatus.FOUND
-                )
+                is GpsLocationProcessor.ProcessResult.Accepted -> {
+                    manager.updateMetricsFromLocation(
+                        segmentDistanceMeters = result.distanceDeltaMeters,
+                        trackPoints = result.trackPoints,
+                        trackDataPoints = result.trackDataPoints,
+                        rawTrackDataPoints = result.rawTrackDataPoints,
+                        currentLocation = result.filteredLocation,
+                        gpsStatus = GpsStatus.FOUND
+                    )
+                    footPod?.onAccepted(pod, result.segmentDistanceMeters, result.afterGap, result.bridgeMeters != null, fix.timestamp, reliable = true)
+                }
                 is GpsLocationProcessor.ProcessResult.Rejected -> when {
                     result.refreshGapClock -> manager.updateLocationOnly(
                         currentLocation = location,
@@ -444,6 +525,7 @@ object SessionReplay {
         fun pause(now: Long) {
             tracking = false
             stepsAtPause = sensorSteps(now)?.first
+            footPod?.pause()
             manager.pause(now)
         }
 
@@ -454,6 +536,8 @@ object SessionReplay {
             if (before != null && after != null) droppedSteps += after - before
             stepsAtPause = null
             processor.onResume()
+            footPod?.resume()
+            heartRate?.takeRr(now * NANOS_PER_MS)
             autoPause.reset()
             livePaceTracker.restart(atMovingMs = manager.getSession().movingTime)
             manager.resume(now)
@@ -489,16 +573,24 @@ object SessionReplay {
                 val after = sensorSteps(now)?.first
                 if (before != null && after != null) droppedSteps += after - before
             }
+            // `startFootPod` from the last point's distance and the run's frozen factor
+            startFootPod(
+                initialPodM = checkpoint.rawTrackDataPoints.lastOrNull { it.podM != null }?.podM?.toDouble() ?: 0.0,
+                frozenFactor = checkpoint.podFactor
+            )
+            val podFactor = checkpoint.podFactor
             processor = GpsLocationProcessor().apply {
                 reset(
                     workoutType = checkpoint.resolvedWorkoutType(),
                     anchor = checkpoint.toSession().currentLocation,
                     anchorSteps = checkpoint.trackDataPoints.lastOrNull()?.steps,
                     pendingMeters = checkpoint.pendingStepMeters,
-                    stepDistance = settings.stepDistance
+                    stepDistance = settings.stepDistance,
+                    podFactor = podFactor,
+                    anchorPodM = checkpoint.trackDataPoints.lastOrNull()?.podM
                 )
             }
-            val restored = checkpoint.toRestoredSession(now)
+            val restored = checkpoint.toRestoredSession(now).copy(podFactor = podFactor)
             // Not checkpointed: the window starts over
             livePaceTracker = LivePaceTracker(settings.stepDistance).apply { restart(atMovingMs = restored.movingTime) }
             // A new tracker with an empty history; the machine connects again
@@ -524,6 +616,8 @@ object SessionReplay {
         /** Stop: the VM freezes the session at Stop and saves it. */
         fun stop(now: Long): SessionReplayResult {
             heartRate?.stop()
+            footPod?.finish()
+            footPod?.stop()
             hrScope.cancel()
             val stopped = LiveWorkoutBuilder.stopped(manager.getSession(), now)
             val workout = LiveWorkoutBuilder.build(
@@ -544,7 +638,8 @@ object SessionReplay {
                 savedWorkout = workout,
                 voice = voice.toList(),
                 livePace = paces.toList(),
-                interval = intervals.toList()
+                interval = intervals.toList(),
+                podCalibrations = podCalibrations.toList()
             )
         }
     }

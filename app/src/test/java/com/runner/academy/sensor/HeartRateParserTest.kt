@@ -117,6 +117,23 @@ class HeartRateParserTest {
     }
 
     @Test
+    fun `sample keeps the plausible rr intervals and counts the rest`() {
+        // 512/1024 s = 500 ms; 100/1024 s is about 98 ms: no heart beat
+        val sample = parse(0x16, 150, 0x00, 0x02, 0x64, 0x00)!!.toSample(5L)
+
+        assertEquals(listOf(500), sample.rrMs)
+        assertEquals(1, sample.rrDropped)
+    }
+
+    @Test
+    fun `sample keeps no rr intervals without skin contact`() {
+        val sample = parse(0x14, 150, 0x00, 0x02, 0x00, 0x02)!!.toSample(5L)
+
+        assertEquals(emptyList<Int>(), sample.rrMs)
+        assertEquals(2, sample.rrDropped)
+    }
+
+    @Test
     fun `sample has no value for zero or an implausible reading`() {
         assertNull(parse(0x06, 0)!!.toSample(0L).bpm)
         assertNull(parse(0x00, 24)!!.toSample(0L).bpm)

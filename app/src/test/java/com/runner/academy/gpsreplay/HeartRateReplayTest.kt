@@ -142,4 +142,40 @@ class HeartRateReplayTest {
         assertEquals(150, saved(result).maxHeartRate)
         assertEquals(150f, assertLiveEqualsSaved(result)!!.toFloat(), 1f)
     }
+
+    @Test
+    fun `the strap's rr intervals reach the saved track, none while there is no contact`() {
+        // 150 bpm: a beat every 400 ms; contact lost 200..259 s
+        val run = trafficLight(standSec = 0) { t -> if (sec(t) in 200..259) null else 150 }.copy(rr = true)
+        val result = SessionReplay.run(run, settings)
+
+        val points = TrackDataJson.parse(result.savedWorkout.trackData)!!.points
+        val rr = points.flatMap { it.rr.orEmpty() }
+        assertTrue(rr.isNotEmpty())
+        assertTrue(rr.all { it == 400 })
+        // Every beat of the sensor's time with contact made it, near enough (the last ones after the last fix wait)
+        val start = points.first().timestamp
+        val contactSec = (points.last().timestamp - start) / 1_000.0 - 60
+        assertEquals(contactSec * 1_000 / 400, rr.size.toDouble(), 20.0)
+        val inGap = points.filter { (it.timestamp - start) / 1_000L in 202L..258L }
+        assertTrue(inGap.isNotEmpty())
+        assertTrue(inGap.all { it.rr == null })
+    }
+
+    @Test
+    fun `the beats of a manual pause go into no point`() {
+        // 150 bpm throughout; paused by hand 120..300 s while standing still
+        val run = SyntheticRun(
+            route = SyntheticRun.blockLoop(2),
+            phases = listOf(Phase.Run(360.0, 3.0), Phase.Stand(180), Phase.Run(900.0, 3.0)),
+            strideM = 1.0,
+            hrAt = { 150 },
+            rr = true
+        )
+        val result = SessionReplay.run(run, settings.copy(autoPause = false), listOf(ReplayEvent.ManualPause(atSec = 120, sec = 180)))
+
+        val points = TrackDataJson.parse(result.savedWorkout.trackData)!!.points
+        // No point holds the 180 s of the pause: at most a few seconds of beats (one fix apart)
+        assertTrue(points.all { it.rr.orEmpty().sum() <= 5_000 })
+    }
 }

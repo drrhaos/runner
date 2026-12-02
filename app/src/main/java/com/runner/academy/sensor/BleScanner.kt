@@ -33,7 +33,7 @@ class BleScanner(
     override fun waitBeforeScanMs(): Long =
         synchronized(lock) { ScanStartLimit.waitMs(starts, SystemClock.elapsedRealtime()) }
 
-    override fun scan(): Flow<List<FoundSensor>> = callbackFlow {
+    override fun scan(type: SensorType): Flow<List<FoundSensor>> = callbackFlow {
         when (ble.scanBlocker()) {
             ScanBlocker.NO_PERMISSION -> throw ScanException(ScanFailure.NO_PERMISSION)
             ScanBlocker.LOCATION_OFF -> throw ScanException(ScanFailure.LOCATION_OFF)
@@ -58,7 +58,7 @@ class BleScanner(
                 close(ScanException(ScanFailure.FAILED, errorCode = errorCode))
             }
         }
-        val filters = listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(GattUuids.HEART_RATE_SERVICE)).build())
+        val filters = listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(type.measurement.service)).build())
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         try {
             scanner.startScan(filters, settings, callback)
@@ -86,10 +86,10 @@ class BleScanner(
         }
     }
 
-    override suspend fun probe(address: String): ProbeResult {
+    override suspend fun probe(address: String, type: SensorType): ProbeResult {
         if (!ble.canConnect()) return ProbeResult.Failed(ProbeFailure.NO_PERMISSION)
         if (!ble.bluetoothOn) return ProbeResult.Failed(ProbeFailure.BLUETOOTH_OFF)
-        return SensorProbe.run(address, ble.newLink(), ble.scheduler, SystemClock::elapsedRealtime, holdOff)
+        return SensorProbe.run(address, type, ble.newLink(), ble.scheduler, SystemClock::elapsedRealtime, holdOff)
     }
 }
 
@@ -97,7 +97,7 @@ class BleScanner(
 object UnavailableSensorScanner : SensorScanner {
     override fun waitBeforeScanMs(): Long = 0L
 
-    override fun scan(): Flow<List<FoundSensor>> = flow { throw ScanException(ScanFailure.UNSUPPORTED) }
+    override fun scan(type: SensorType): Flow<List<FoundSensor>> = flow { throw ScanException(ScanFailure.UNSUPPORTED) }
 
-    override suspend fun probe(address: String): ProbeResult = ProbeResult.Failed(ProbeFailure.UNREACHABLE)
+    override suspend fun probe(address: String, type: SensorType): ProbeResult = ProbeResult.Failed(ProbeFailure.UNREACHABLE)
 }

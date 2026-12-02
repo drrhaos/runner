@@ -17,6 +17,8 @@ import com.runner.academy.util.StepDistanceEstimator
  *   of Δsteps (at the window's mean cadence) over Δmoving; [LivePace.approximate]. From the steps
  *   themselves, not from the session's distance, which stands for 20 s in a silence and then
  *   jumps by 25 m.
+ * - **Foot pod pace** — before both, when every tick of the window had a fresh pod reading:
+ *   Δ`pod_m` × the pod's factor over Δmoving; [LivePace.approximate] until the pod is calibrated.
  * - **None** — a window under [MIN_SPAN_MS], under [MIN_METERS] (standing) or slower than
  *   [MAX_PACE_MIN_PER_KM].
  *
@@ -26,17 +28,25 @@ import com.runner.academy.util.StepDistanceEstimator
  */
 class LivePaceTracker(private val stride: StepDistanceEstimator?) {
 
+    /** A tick's fresh foot pod: its raw distance, the run's live factor, still uncalibrated. */
+    data class PodTick(val podM: Float, val factor: Double, val approximate: Boolean)
+
     /** [fixMovingMs]: the moving time of the fix behind [distanceM] (the tick's minus the fix's age). */
     private class Sample(
         val movingMs: Long,
         val fixMovingMs: Long,
         val distanceM: Float,
-        val steps: Int?
+        val steps: Int?,
+        val podM: Float?
     )
 
     private val samples = ArrayDeque<Sample>(CAPACITY + 1)
     /** The moving time of the latest tick without fresh GPS since the last [restart]. */
     private var lastStaleMovingMs: Long? = null
+    /** The moving time of the latest tick without a fresh pod reading since the last [restart]. */
+    private var lastPodStaleMovingMs: Long? = null
+    private var podFactor = 1.0
+    private var podApproximate = true
     /**
      * The moving time of the start or the last [restart]: no fix time reaches before it, so a fix
      * taken in a pause does not lend the window the paused time.
@@ -48,8 +58,10 @@ class LivePaceTracker(private val stride: StepDistanceEstimator?) {
      * @param steps the step tracker's count, null without one.
      * @param gpsFresh see [isGpsFresh].
      * @param gpsAgeMs how old the last good fix is: the distance is measured to its moment.
+     * @param pod the foot pod's raw distance while its reading is fresh, its factor and whether
+     *   that factor is still a guess; null without a fresh pod.
      */
-    fun onTick(movingMs: Long, distanceM: Float, steps: Int?, gpsFresh: Boolean, gpsAgeMs: Long = 0L) {
+    fun onTick(movingMs: Long, distanceM: Float, steps: Int?, gpsFresh: Boolean, gpsAgeMs: Long = 0L, pod: PodTick? = null) {
         val last = samples.lastOrNull()
         when {
             last == null -> Unit
@@ -57,9 +69,15 @@ class LivePaceTracker(private val stride: StepDistanceEstimator?) {
             movingMs == last.movingMs -> samples.removeLast()
         }
         if (!gpsFresh) lastStaleMovingMs = movingMs
+        if (pod == null) {
+            lastPodStaleMovingMs = movingMs
+        } else {
+            podFactor = pod.factor
+            podApproximate = pod.approximate
+        }
         // A negative age (a clock stepped back) counts as none; never before the restart
         val fixMovingMs = if (gpsFresh) maxOf(movingMs - gpsAgeMs.coerceAtLeast(0L), floorMovingMs) else movingMs
-        samples.addLast(Sample(movingMs, fixMovingMs, distanceM, steps))
+        samples.addLast(Sample(movingMs, fixMovingMs, distanceM, steps, pod?.podM))
         while (samples.size > CAPACITY) samples.removeFirst()
     }
 
@@ -76,6 +94,12 @@ class LivePaceTracker(private val stride: StepDistanceEstimator?) {
         if (end.movingMs - start.movingMs < MIN_SPAN_MS) return null
 
         // Against this window's own start: a stale tick before a segment's start does not count
+        val podStale = lastPodStaleMovingMs
+        val startPodM = start.podM
+        val endPodM = end.podM
+        if ((podStale == null || podStale < start.movingMs) && startPodM != null && endPodM != null) {
+            return paceOf((endPodM - startPodM) * podFactor.toFloat(), end.movingMs - start.movingMs, podApproximate)
+        }
         val stale = lastStaleMovingMs
         val gps = stale == null || stale < start.movingMs
         val (meters, ms) = if (gps) {
@@ -90,10 +114,14 @@ class LivePaceTracker(private val stride: StepDistanceEstimator?) {
             val cadence = (toSteps - fromSteps) * 60_000f / spanMs
             estimator.distanceMeters(toSteps - fromSteps, cadence) to spanMs
         }
+        return paceOf(meters, ms, approximate = !gps)
+    }
+
+    private fun paceOf(meters: Float, ms: Long, approximate: Boolean): LivePace? {
         if (meters < MIN_METERS || ms <= 0L) return null
         val minPerKm = (ms / 60_000f) / (meters / 1_000f)
         if (!minPerKm.isFinite() || minPerKm > MAX_PACE_MIN_PER_KM) return null
-        return LivePace(minPerKm, approximate = !gps)
+        return LivePace(minPerKm, approximate)
     }
 
     /**
@@ -110,6 +138,7 @@ class LivePaceTracker(private val stride: StepDistanceEstimator?) {
     fun restart(atMovingMs: Long = 0L) {
         samples.clear()
         lastStaleMovingMs = null
+        lastPodStaleMovingMs = null
         floorMovingMs = atMovingMs
     }
 

@@ -135,7 +135,11 @@ class GpsDiagnosticsRecorder(
         reason: String? = null,
         steps: Int? = null,
         cadence: Float? = null,
-        heartRate: Int? = null
+        heartRate: Int? = null,
+        rrCount: Int? = null,
+        rrDropped: Int? = null,
+        cadenceSource: String? = null,
+        podMps: Float? = null
     ) {
         if (!isRecording) return
         val fix = DiagFix(
@@ -151,7 +155,11 @@ class GpsDiagnosticsRecorder(
             isMock = LocationCompat.isMock(location),
             steps = steps,
             cadence = cadence,
-            heartRate = heartRate
+            heartRate = heartRate,
+            rrCount = rrCount,
+            rrDropped = rrDropped,
+            cadenceSource = cadenceSource,
+            podMps = podMps
         )
         write { writeNow(GpsDiagnostics.fixLine(fix, result, reason)) }
     }

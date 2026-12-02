@@ -36,6 +36,8 @@ class AutoPauseController(cfg: AutoPauseConfig = AutoPauseConfig()) {
 
     fun onFix(atMono: Long, speedMps: Float?, usable: Boolean) = detector.onFix(atMono, speedMps, usable)
 
+    fun onPod(atMono: Long, speedMps: Double, cadence: Float?) = detector.onPod(atMono, speedMps, cadence)
+
     /**
      * A fresh detector: at the start, on Resume after a manual pause (a new auto-pause then needs
      * a full 10 s), on a restore ([autoPaused]: the open auto-pause of the checkpoint, [restored]).

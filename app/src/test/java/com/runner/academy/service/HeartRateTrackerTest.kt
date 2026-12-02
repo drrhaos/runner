@@ -67,6 +67,40 @@ class HeartRateTrackerTest {
     }
 
     @Test
+    fun `a fix takes the rr intervals that came up to its time, once`() {
+        tracker.start()
+        sensor.emit(150, atNanos = now - 2 * s, rrMs = listOf(400, 410), rrDropped = 1)
+        sensor.emit(150, atNanos = now - 1 * s, rrMs = listOf(405))
+        sensor.emit(150, atNanos = now + 1 * s, rrMs = listOf(420), rrDropped = 2)
+
+        assertEquals(HeartRateTracker.RrTake(listOf(400, 410, 405), dropped = 1), tracker.takeRr(now))
+        // Nothing new up to that time; the later one waits for the next fix
+        assertEquals(HeartRateTracker.RrTake(null, dropped = 0), tracker.takeRr(now))
+        assertEquals(HeartRateTracker.RrTake(listOf(420), dropped = 2), tracker.takeRr(now + 2 * s))
+    }
+
+    @Test
+    fun `stop forgets the waiting rr intervals`() {
+        tracker.start()
+        sensor.emit(150, atNanos = now, rrMs = listOf(400))
+        tracker.stop()
+        tracker.start()
+
+        assertEquals(HeartRateTracker.RrTake(null, dropped = 0), tracker.takeRr(now))
+    }
+
+    @Test
+    fun `waiting samples are capped, the oldest go`() {
+        tracker.start()
+        repeat(HeartRateTracker.MAX_WAITING_SAMPLES + 10) { i -> sensor.emit(150, atNanos = now - s + i, rrMs = listOf(400 + i % 10)) }
+
+        val take = tracker.takeRr(now)
+
+        assertEquals(HeartRateTracker.MAX_WAITING_SAMPLES, take.intervals!!.size)
+        assertEquals(10, take.dropped)
+    }
+
+    @Test
     fun `not running gives no value`() {
         sensor.emit(150, atNanos = now)
 

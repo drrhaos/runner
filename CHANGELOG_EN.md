@@ -2,9 +2,18 @@
 
 🇬🇧 English | [🇷🇺 Русский](CHANGELOG.md)
 
-Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `versionName` = `X.Y.Z`).
+Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `versionName` = `X.Y.Z`). From 0.1.8 on, `X.Y.ZaN` is alpha N of the coming `X.Y.Z` for those who want to try it early; GitHub marks it a pre-release, and `X.Y.Z` installs over it. Earlier `aN` versions came after their version (`0.1.2a1`, `0.1.5a1`–`a11`).
 
 Current release: **`v.0.1.7`**.
+
+## 0.1.8a1 — `v.0.1.8a1`
+
+- Per-point cadence of files: the GPX (`cad`) and TCX (`RunCadence`) imports read it, the GPX export writes it; the average cadence is now computed for workouts without the phone's step sensor too (FIT, GPX, TCX imports)
+- Step length of a FIT file: the average step shows in the cadence card
+- RR intervals of a FIT file (`hrv`, `beat_intervals`) are kept in the track and go into the backup
+- An "HRV · beta" card in the details of a workout with RR intervals: an aerobic threshold estimate (the heart rate and pace where DFA alpha1 falls below 0.75) with an alpha1 chart, the RMSSD of the first 5 minutes and the share of artifacts; above 5 % the estimates are marked unreliable. An estimate, not a medical value
+- The heart-rate sensor's RR intervals are recorded into the track during a workout: none without skin contact or outside 300–2000 ms; the GPS diagnostics log their count and how many were dropped
+- A stretch without GPS counts by steps alone when steps are known, GPS where there is GPS: the straight line from the last point to where the signal came back no longer adds distance not run; the map still connects the stretch
 
 ## 0.1.7 — `v.0.1.7`
 

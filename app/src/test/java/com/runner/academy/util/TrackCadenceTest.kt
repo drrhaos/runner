@@ -143,6 +143,39 @@ class TrackCadenceTest {
         assertCadence(170f, TrackCadence.average(fixes(0, 100, stepsAt = at170(0)), pauses), tolerance = 3f)
     }
 
+    /** A point of an imported file or a foot pod: a cadence without a step counter. */
+    private fun cadencePoint(sec: Int, cadence: Float?) =
+        TrackPoint(55.75, 37.60, at(sec), 5f, 3f, null, cadence = cadence)
+
+    @Test
+    fun `without a step counter the cadence of the points is averaged over moving time`() {
+        // 300 s at 160, then 300 s at 180, an auto-pause in the middle of the second half
+        val points = (0..300 step 2).map { cadencePoint(it, 160f) } + (302..600 step 2).map { cadencePoint(it, 180f) }
+        val pauses = listOf(PauseInterval(at(400), at(500), PauseKind.AUTO))
+
+        assertCadence(170f, TrackCadence.average(points, null))
+        // 300 s at 160 and 200 s at 180 are left
+        assertCadence(168f, TrackCadence.average(points, pauses))
+    }
+
+    @Test
+    fun `point cadences skip holes and need a minute of moving time`() {
+        val withHole = (0..120 step 2).map { cadencePoint(it, 170f) } +
+            (122..200 step 2).map { cadencePoint(it, null) } +
+            (202..300 step 2).map { cadencePoint(it, 170f) }
+
+        assertCadence(170f, TrackCadence.average(withHole, null))
+        assertNull(TrackCadence.average((0..58 step 2).map { cadencePoint(it, 170f) }, null))
+    }
+
+    @Test
+    fun `steps that never grow give no cadence even with point cadences`() {
+        // The phone counter is there: it decides, the per-point values are not a fallback then
+        val points = (0..600 step 2).map { TrackPoint(55.75, 37.60, at(it), 5f, 3f, null, steps = 25, cadence = 170f) }
+
+        assertNull(TrackCadence.average(points, null))
+    }
+
     @Test
     fun `steps before the first fix are not counted`() {
         // The sensor counted 400 steps before the first fix: they have no time

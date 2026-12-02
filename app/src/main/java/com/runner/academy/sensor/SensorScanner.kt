@@ -3,7 +3,7 @@ package com.runner.academy.sensor
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Finding and checking a heart-rate sensor to pair (the add-sensor screen). The Android one is
+ * Finding and checking a sensor to pair (the add-sensor screen). The Android one is
  * [BleScanner]; without Bluetooth LE on the device ([UnavailableSensorScanner]) a scan fails
  * with [ScanFailure.UNSUPPORTED] (the screen should not offer one).
  */
@@ -16,23 +16,23 @@ interface SensorScanner {
     fun waitBeforeScanMs(): Long
 
     /**
-     * Scans for devices advertising the Heart Rate Service for [SCAN_DURATION_MS], then
+     * Scans for devices advertising the service of [type] for [SCAN_DURATION_MS], then
      * completes; cancelling the collection stops it early. Emits an empty list once the scan is
      * running, then the devices found so far after each advertisement (see [withFound]).
      *
      * Fails with [ScanException] when it cannot run or the system stops it.
      */
-    fun scan(): Flow<List<FoundSensor>>
+    fun scan(type: SensorType): Flow<List<FoundSensor>>
 
     /**
-     * The check before pairing: connect, discover, the Heart Rate Service is there, the battery
+     * The check before pairing: connect, discover, the service of [type] is there, the battery
      * is read; then disconnect. Up to [SensorProbe.PROBE_TIMEOUT_MS]; cancelling the call
      * disconnects. When [address] is the paired sensor, the sensor lets go of it meanwhile.
      *
      * Nothing is saved: on [ProbeResult.Ok] the caller pairs the device with
      * `PairedSensorStore.put`, and the heart-rate sensor follows the new address by itself.
      */
-    suspend fun probe(address: String): ProbeResult
+    suspend fun probe(address: String, type: SensorType): ProbeResult
 
     companion object {
         const val SCAN_DURATION_MS = 20_000L
@@ -73,8 +73,11 @@ class ScanException(
 
 /** The outcome of [SensorScanner.probe]. */
 sealed interface ProbeResult {
-    /** A working heart-rate sensor: pair it. [name] as the stack knows it; the scan's may be better. */
-    data class Ok(val name: String?, val batteryPercent: Int?) : ProbeResult
+    /**
+     * A working sensor of the asked type: pair it. [name] as the stack knows it (the scan's may
+     * be better); [types] every sensor type the device has, the asked one among them.
+     */
+    data class Ok(val name: String?, val batteryPercent: Int?, val types: Set<SensorType>) : ProbeResult
     data class Failed(val reason: ProbeFailure) : ProbeResult
 }
 
@@ -86,8 +89,8 @@ enum class ProbeFailure {
     /** No connection or setup in time: out of range, asleep, or busy with another phone/watch. */
     UNREACHABLE,
 
-    /** Connected, but there is no Heart Rate Service. */
-    NOT_HEART_RATE_SENSOR
+    /** Connected, but the device has no service of the asked type. */
+    MISSING_SERVICE
 }
 
 /**

@@ -7,11 +7,19 @@ import java.io.InputStream
 /**
  * One data message of a FIT file: its global message number and its fields by number. A field
  * holding the invalid value of its type is left out; integers are [Long], floats [Double],
- * strings [String]. Arrays and fields whose size does not fit their type are not kept.
+ * strings [String], integer arrays a list of their valid elements ([longs]). Other arrays and
+ * fields whose size does not fit their type are not kept.
  */
 class FitMessage(val global: Int, val fields: Map<Int, Any>) {
 
     fun long(num: Int): Long? = fields[num] as? Long
+
+    /** An integer array field, or a single integer as a list of one; null when neither. */
+    fun longs(num: Int): List<Long>? = when (val value = fields[num]) {
+        is Long -> listOf(value)
+        is List<*> -> value.filterIsInstance<Long>()
+        else -> null
+    }
 
     fun int(num: Int): Int? = long(num)?.toInt()
 
@@ -233,7 +241,10 @@ object FitDecoder {
         return fields
     }
 
-    /** The value of one field, null when invalid, an array, or a size its type cannot have. */
+    /**
+     * The value of one field, null when invalid or a size its type cannot have; an integer
+     * array (a whole number of elements) is the list of its valid elements, null when none.
+     */
     private fun valueOf(bytes: ByteArray, baseType: Int, bigEndian: Boolean): Any? {
         val type = baseType and 0x1F
         if (type == STRING) {
@@ -241,6 +252,11 @@ object FitDecoder {
             return if (end == 0) null else String(bytes, 0, end, Charsets.UTF_8)
         }
         val size = SIZES.getOrNull(type) ?: return null
+        if (bytes.size > size && bytes.size % size == 0 && type != FLOAT32 && type != FLOAT64) {
+            return (0 until bytes.size / size)
+                .mapNotNull { i -> valueOf(bytes.copyOfRange(i * size, (i + 1) * size), baseType, bigEndian) as? Long }
+                .ifEmpty { null }
+        }
         if (bytes.size != size) return null
         var raw = 0L
         for (i in 0 until size) {

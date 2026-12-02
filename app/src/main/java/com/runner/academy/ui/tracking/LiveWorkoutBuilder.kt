@@ -70,7 +70,7 @@ object LiveWorkoutBuilder {
 
         val sourcePoints = session.rawTrackDataPoints.ifEmpty { session.trackDataPoints }
         // An open silence or false signal at Stop keeps its step distance as the track's tail
-        val sanitizedPoints = TrackSanitizer.sanitize(sourcePoints, workoutType, stepDistance, session.openStepMeters)
+        val sanitizedPoints = TrackSanitizer.sanitize(sourcePoints, workoutType, stepDistance, session.openStepMeters, session.podFactor)
         val hasTrack = sanitizedPoints.size >= 2
 
         val totalDistanceMeters = when {

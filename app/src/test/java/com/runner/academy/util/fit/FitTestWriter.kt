@@ -119,19 +119,34 @@ class FitTestWriter(private val bigEndian: Boolean = false) {
         fractionalCadence: Int? = null,
         distanceM: Double? = null,
         speed: Double? = null,
-        enhancedSpeed: Double? = null
+        enhancedSpeed: Double? = null,
+        stepLengthMm: Double? = null
     ) = message(
         RECORD_LOCAL, 20,
         listOf(
             Field(253, 4, UINT32), Field(0, 4, SINT32), Field(1, 4, SINT32), Field(2, 2, UINT16),
             Field(78, 4, UINT32), Field(3, 1, UINT8), Field(4, 1, UINT8), Field(53, 1, UINT8),
-            Field(5, 4, UINT32), Field(6, 2, UINT16), Field(73, 4, UINT32)
+            Field(5, 4, UINT32), Field(6, 2, UINT16), Field(73, 4, UINT32), Field(85, 2, UINT16)
         ),
         time?.let(::fitTime), lat?.let(::semicircles), lon?.let(::semicircles),
         altitude?.let(::altitudeRaw), enhancedAltitude?.let(::altitudeRaw),
         heartRate, cadence, fractionalCadence,
         distanceM?.let { Math.round(it * 100) }, speed?.let { Math.round(it * 1000) },
-        enhancedSpeed?.let { Math.round(it * 1000) }
+        enhancedSpeed?.let { Math.round(it * 1000) }, stepLengthMm?.let { Math.round(it * 10) }
+    )
+
+    /** An hrv message: RR intervals in seconds (null — the invalid value), [slots] of them. */
+    fun hrv(vararg seconds: Double?, slots: Int = 5) = message(
+        HRV_LOCAL, 78,
+        listOf(Field(0, 2 * slots, UINT16)),
+        List(slots) { i -> seconds.getOrNull(i)?.let { Math.round(it * 1000) } }
+    )
+
+    /** A beat_intervals message: the time of its first beat (epoch ms) and RR intervals in ms. */
+    fun beatIntervals(time: Long, vararg intervalsMs: Int) = message(
+        BEATS_LOCAL, 290,
+        listOf(Field(253, 4, UINT32), Field(0, 2, UINT16), Field(1, 2 * intervalsMs.size, UINT16)),
+        fitTime(time), time % 1000, intervalsMs.toList()
     )
 
     /** A timer event: [type] 0 start, 1 stop, 4 stop_all; [trigger] 0 manual, 1 auto. */
@@ -204,6 +219,13 @@ class FitTestWriter(private val bigEndian: Boolean = false) {
             val text = (value as String?)?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
             return text.copyOf(field.size)
         }
+        // An array: the field's bytes split evenly between the elements (null — invalid)
+        if (value is List<*>) {
+            val elementSize = field.size / value.size
+            val out = ByteArrayOutputStream()
+            value.forEach { out.write(encode(Field(field.num, elementSize, field.baseType), it)) }
+            return out.toByteArray()
+        }
         val buffer = ordered(field.size)
         val number = value as Number?
         when (field.baseType) {
@@ -245,6 +267,8 @@ class FitTestWriter(private val bigEndian: Boolean = false) {
         private const val DEVICE_LOCAL = 5
         private const val SPORT_LOCAL = 6
         private const val ACTIVITY_LOCAL = 7
+        private const val HRV_LOCAL = 8
+        private const val BEATS_LOCAL = 9
 
         /** Seconds since 1989-12-31T00:00:00Z. */
         fun fitTime(epochMs: Long): Long = epochMs / 1000 - 631_065_600L

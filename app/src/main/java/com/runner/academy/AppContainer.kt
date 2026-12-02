@@ -9,15 +9,19 @@ import com.runner.academy.data.WorkoutRepository
 import com.runner.academy.data.GpsDiagnosticsStore
 import com.runner.academy.debug.DebugSensors
 import com.runner.academy.sensor.AndroidBle
+import com.runner.academy.sensor.BleFootPodSensor
 import com.runner.academy.sensor.BleHeartRateSensor
 import com.runner.academy.sensor.BleScanner
-import com.runner.academy.sensor.HeartRateOverride
+import com.runner.academy.sensor.FootPodSensor
 import com.runner.academy.sensor.HeartRateSensor
 import com.runner.academy.sensor.PairedSensor
 import com.runner.academy.sensor.PairedSensorStore
+import com.runner.academy.sensor.SensorHub
 import com.runner.academy.sensor.SensorLease
+import com.runner.academy.sensor.SensorOverride
 import com.runner.academy.sensor.SensorScanner
 import com.runner.academy.sensor.SensorType
+import com.runner.academy.sensor.UnavailableFootPodSensor
 import com.runner.academy.sensor.UnavailableHeartRateSensor
 import com.runner.academy.sensor.UnavailableSensorScanner
 import com.runner.academy.service.ActiveWorkoutStore
@@ -66,12 +70,12 @@ class AppContainer(context: Context) {
     val pairedSensorStore: PairedSensorStore by lazy { PairedSensorStore(appContext) }
 
     /**
-     * The debug build's simulated heart-rate sensor when its hidden switch is on; always null in
-     * release. Replaces both the sensor and the pairing. Read once per process, on the first use
+     * The debug build's simulated device (heart rate and foot pod) when its hidden switch is on;
+     * always null in release. Replaces the sensors and the pairing. Read once per process, on the first use
      * of a sensor (a small preferences file, cheap on the main thread).
      */
-    private val heartRateOverride: HeartRateOverride? by lazy {
-        DebugSensors.heartRateOverride(appContext, applicationScope)
+    private val sensorOverride: SensorOverride? by lazy {
+        DebugSensors.sensorOverride(appContext, applicationScope)
     }
 
     /**
@@ -80,29 +84,42 @@ class AppContainer(context: Context) {
      * Change them with [pairSensor] and [forgetSensor], not through the store.
      */
     val pairedSensors: StateFlow<Map<SensorType, PairedSensor>>
-        get() = heartRateOverride?.paired ?: pairedSensorStore.changes
+        get() = sensorOverride?.paired ?: pairedSensorStore.changes
 
     /** Pairs [sensor] (replacing the one of its type); ignored while the debug sensor simulates. */
     fun pairSensor(sensor: PairedSensor) {
-        val override = heartRateOverride
+        val override = sensorOverride
         if (override != null) override.pair(sensor) else pairedSensorStore.put(sensor)
+    }
+
+    /**
+     * Rewrites the paired device of [type] with [change] (what a run learned: the foot pod's
+     * cadence doubling and calibration), only while it is still the same device; ignored while
+     * simulating, like [pairSensor].
+     */
+    fun updatePairedSensor(type: SensorType, change: (PairedSensor) -> PairedSensor) {
+        if (sensorOverride != null) return
+        val address = pairedSensorStore.get(type)?.address ?: return
+        pairedSensorStore.update(type, address, change)
     }
 
     /** Forgets the sensor of [type]; while simulating, the simulated one. */
     fun forgetSensor(type: SensorType) {
-        val override = heartRateOverride
+        val override = sensorOverride
         if (override != null) override.forget(type) else pairedSensorStore.remove(type)
     }
 
     /** Bluetooth LE and the BLE thread; null on a device without Bluetooth LE. */
     private val androidBle: AndroidBle? by lazy { AndroidBle.createOrNull(appContext) }
 
-    private val bleHeartRateSensor: BleHeartRateSensor? by lazy {
+    /** The connections to the paired devices, one per device whatever types it serves. */
+    private val sensorHub: SensorHub? by lazy {
         val ble = androidBle ?: return@lazy null
-        BleHeartRateSensor(
+        SensorHub(
             store = pairedSensorStore,
-            link = ble.newLink(),
+            newLink = ble::newLink,
             scheduler = ble.scheduler,
+            adapter = ble.adapterWatch(),
             canConnect = ble::canConnect,
             bluetoothOn = { ble.bluetoothOn },
             nowMs = SystemClock::elapsedRealtime,
@@ -111,16 +128,28 @@ class AppContainer(context: Context) {
         )
     }
 
+    private val bleHeartRateSensor: BleHeartRateSensor? by lazy {
+        sensorHub?.let { BleHeartRateSensor(it, applicationScope) }
+    }
+
     /** The paired heart-rate sensor, shared through leases by screens and the workout service. */
     val heartRateSensor: HeartRateSensor
-        get() = heartRateOverride?.sensor ?: bleHeartRateSensor ?: UnavailableHeartRateSensor
+        get() = sensorOverride?.heartRate ?: bleHeartRateSensor ?: UnavailableHeartRateSensor
+
+    private val bleFootPodSensor: BleFootPodSensor? by lazy {
+        sensorHub?.let { BleFootPodSensor(it, applicationScope) }
+    }
+
+    /** The paired foot pod, shared through leases like [heartRateSensor]. */
+    val footPodSensor: FootPodSensor
+        get() = sensorOverride?.footPod ?: bleFootPodSensor ?: UnavailableFootPodSensor
 
     /** Finding and checking a sensor to pair; a probe of the paired device holds the sensor off it. */
     val sensorScanner: SensorScanner by lazy {
         androidBle?.let { ble ->
             BleScanner(ble, holdOff = { address ->
                 // The simulated sensor never talks to the device: the real one is not created
-                val real = if (heartRateOverride == null) bleHeartRateSensor else null
+                val real = if (sensorOverride == null) sensorHub else null
                 real?.holdOff(address) ?: SensorLease {}
             })
         } ?: UnavailableSensorScanner
