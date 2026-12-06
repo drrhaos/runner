@@ -1,0 +1,34 @@
+name: Accessibility barrier
+description: Something you cannot use, read or reach with your setup
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. English or Russian is fine. See ACCESSIBILITY.md for what we support.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What gets in the way
+      description: The screen, and what you could not do there.
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: What you use
+      multiple: true
+      options:
+        - Screen reader
+        - Larger font or display size
+        - Switch or keyboard
+        - Dark theme or high contrast text
+        - Voice coaching during a run
+        - Other
+  - type: input
+    id: version
+    attributes:
+      label: App version and Android version
+      placeholder: 0.1.8a1, Android 14
+    validations:
+      required: true
