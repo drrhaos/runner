@@ -67,7 +67,7 @@ object WorkoutDerivation {
      * Version of the algorithms below. Raising it makes the background pass recompute every
      * row (a changed algorithm or a new record distance needs no migration).
      */
-    const val CURRENT_METRICS_VERSION = 8 // 2: route preview, 3: cadence, 4: elevation (GPS/file), 5: best efforts, 6: barometer, 7: heart rate, 8: elevation across altitude holes
+    const val CURRENT_METRICS_VERSION = 9 // 2: route preview, 3: cadence, 4: elevation (GPS/file), 5: best efforts, 6: barometer, 7: heart rate, 8: elevation across altitude holes, 9: cadence of the points without steps
 
     /**
      * A derived column that is empty is "not computed yet" (shown as "—") rather than "no data"

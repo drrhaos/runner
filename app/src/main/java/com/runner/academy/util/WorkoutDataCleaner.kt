@@ -28,11 +28,14 @@ object WorkoutDataCleaner {
         val cleanedPoints = mutableListOf<TrackPoint>()
         var previousLocation: Location? = null
         var removedCount = 0
+        // A removed point's RR intervals go into the next kept one
+        val rr = RrIntervals.Carry()
 
         for (trackPoint in trackData.points) {
             val location = createLocationFromTrackPoint(trackPoint)
             if (location == null) {
                 removedCount++
+                rr.drop(trackPoint)
                 continue
             }
             val forceGap = GpsFilter.isGapResume(previousLocation, location) || trackPoint.afterGap
@@ -66,14 +69,16 @@ object WorkoutDataCleaner {
                     altitude = trackPoint.altitude,
                     afterGap = afterGap
                 )
-                cleanedPoints.add(cleanedTrackPoint)
+                cleanedPoints.add(rr.into(cleanedTrackPoint))
                 previousLocation = filteredLocation
             } else {
                 removedCount++
+                rr.drop(trackPoint)
                 Log.d("WorkoutDataCleaner", "Removed outlier point: lat=${trackPoint.latitude}, lon=${trackPoint.longitude}")
             }
         }
-        
+        rr.closeInto(cleanedPoints)
+
         Log.d("WorkoutDataCleaner", "Cleaning completed: removed $removedCount points, kept ${cleanedPoints.size} points")
         
         // Пересчитываем статистику на основе очищенных точек

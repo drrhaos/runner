@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import kotlin.math.cos
 
 /**
- * Steps in [TrackFilter]: bridges take `max(straight line, steps × stride)`, the distance of an
+ * Steps in [TrackFilter]: bridges take steps × stride whatever the straight line, the distance of an
  * open false-signal episode is counted live from steps ([TrackFilter.pendingMeters]) and a false
  * start counts its steps as a lead-in on the first good fix.
  */
@@ -67,14 +67,31 @@ class TrackFilterStepsTest {
     }
 
     @Test
-    fun `a straight line longer than the steps wins`() {
+    fun `steps win over a longer straight line too`() {
         runEast(0, 10)
         frozen(11, 60, stepsAt = { 30 + (it - 10) })
 
         val back = filter.process(fix(183.0, 0.0, 61), steps = 81).accepted()
 
-        assertEquals(153f, back.bridgeMeters!!, 0.5f)
-        assertFalse(back.bridgeFromSteps)
+        // 51 steps since the anchor; the straight line (153 m) is not what was run
+        assertEquals(51f, back.bridgeMeters!!, 0.5f)
+        assertTrue(back.bridgeFromSteps)
+    }
+
+    @Test
+    fun `a far fix after a long silence adds the steps, not the straight line`() {
+        // GPS warms up for 150 s, one fix, nearly 10 minutes without any, then a fix 4 km away
+        val first = filter.process(fix(0.0, 0.0, 150), steps = 450).accepted()
+        assertEquals(450f, first.leadInMeters!!, 0.5f)
+
+        val back = filter.process(fix(4_120.0, 0.0, 737), steps = 450 + 1_760).accepted()
+
+        assertTrue(back.afterGap)
+        assertTrue(back.bridgeFromSteps)
+        assertEquals(1_760f, back.bridgeMeters!!, 0.5f)
+        // Then GPS again: the next step counts as it is
+        filter.process(fix(4_123.0, 0.0, 738), steps = 450 + 1_763).accepted()
+        assertEquals(450f + 1_760f + 3f, filter.countedMeters, 1f)
     }
 
     @Test
@@ -179,9 +196,9 @@ class TrackFilterStepsTest {
         val back = filter.process(fix(400.0, 0.0, 132), steps = 396).accepted()
 
         assertTrue(back.afterGap)
-        // max(straight line 370 m, steps 366 m, already shown 363 m)
-        assertEquals(370f, back.bridgeMeters!!, 1f)
-        assertEquals(400f, filter.countedMeters, 1f)
+        // Steps (366 m), never less than already shown (363 m); not the straight line (370 m)
+        assertEquals(366f, back.bridgeMeters!!, 1f)
+        assertEquals(396f, filter.countedMeters, 1f)
     }
 
     @Test
@@ -195,8 +212,8 @@ class TrackFilterStepsTest {
         val back = filter.process(fix(400.0, 0.0, 100), steps = 300).accepted()
 
         assertTrue(back.afterGap)
-        // max(straight line 370 m, steps 270 m, already shown): never less than what was shown
-        val expected = maxOf(370f, 270f, shown - 30f)
+        // Steps (270 m), never less than what was shown; not the straight line (370 m)
+        val expected = maxOf(270f, shown - 30f)
         assertEquals(expected, back.bridgeMeters!!, 1f)
         assertTrue(filter.countedMeters >= shown)
     }

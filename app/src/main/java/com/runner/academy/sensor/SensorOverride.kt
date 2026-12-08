@@ -7,12 +7,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * A heart-rate sensor that replaces the Bluetooth one for the whole process, with its own
- * pairing: the debug build's simulated sensor (`DebugSensors`). The real [PairedSensorStore] is
- * then neither read nor written, so the real device stays paired after the switch goes off.
+ * Sensors that replace the Bluetooth ones for the whole process, with their own pairing: the
+ * debug build's simulated device (`DebugSensors`). The real [PairedSensorStore] is then
+ * neither read nor written, so the real devices stay paired after the switch goes off.
  */
-class HeartRateOverride(
-    val sensor: HeartRateSensor,
+class SensorOverride(
+    val heartRate: HeartRateSensor,
+    val footPod: FootPodSensor,
     pairing: Map<SensorType, PairedSensor>
 ) {
     private val _paired = MutableStateFlow(pairing)
@@ -29,6 +30,6 @@ class HeartRateOverride(
     }
 
     private companion object {
-        const val TAG = "HeartRateOverride"
+        const val TAG = "SensorOverride"
     }
 }

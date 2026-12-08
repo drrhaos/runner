@@ -57,6 +57,8 @@ data class ActiveWorkoutCheckpoint(
     val pendingStepMeters: Float = 0f,
     /** See [WorkoutSession.strideModelState]. */
     val strideModelState: String? = null,
+    /** See [WorkoutSession.podFactor]. */
+    val podFactor: Double? = null,
     /** The session clock; null in checkpoints written before it (see [clockState]). */
     val clock: SessionClockState? = null,
     /** See [WorkoutSession.movingTime]; null in older checkpoints (= [currentTime]). */
@@ -115,6 +117,7 @@ data class ActiveWorkoutCheckpoint(
             rawTrackDataPoints = rawTrackDataPoints,
             currentLocation = location,
             strideModelState = strideModelState,
+            podFactor = podFactor,
             movingTime = movingTime ?: currentTime,
             clock = clockState()
         ).let { session ->
@@ -182,6 +185,7 @@ data class ActiveWorkoutCheckpoint(
             steps = steps,
             pendingStepMeters = pendingStepMeters,
             strideModelState = session.strideModelState,
+            podFactor = session.podFactor,
             clock = session.clock,
             movingTime = session.movingTime
         )

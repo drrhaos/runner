@@ -30,8 +30,9 @@ data class TrackPoint(
     @SerializedName("source")
     val source: String = LocationSource.GPS.name,
     /**
-     * Set on an [afterGap] point that closes a dropped (false-signal) stretch: the distance
-     * counted from the previous point (straight line or steps × stride, whichever is longer).
+     * Set on an [afterGap] point that closes a stretch without GPS (dropped fixes or a silence):
+     * the distance counted from the previous point (steps × stride when steps are known, else
+     * the straight line).
      * The step is drawn dashed. Optional: older tracks have none.
      */
     @SerializedName("bridge_m")
@@ -65,7 +66,28 @@ data class TrackPoint(
      * checked by [com.runner.academy.util.HeartRates.valid]); null without a sensor, without contact and on older tracks.
      */
     @SerializedName("hr")
-    val heartRate: Int? = null
+    val heartRate: Int? = null,
+    /**
+     * Length of one step at this fix, metres (a foot pod sends the double step: half of it; a FIT
+     * `step_length`); null without such a sensor and on older tracks.
+     */
+    @SerializedName("step_m")
+    val stepM: Float? = null,
+    /** Speed of the foot pod at this fix, m/s, as sent (not calibrated); null without one. */
+    @SerializedName("pod_mps")
+    val podMps: Float? = null,
+    /**
+     * The foot pod's own distance since the workout started, at this fix, metres, as sent (not
+     * calibrated; still during a pause); null without one. Bridges a dropped stretch like [steps].
+     */
+    @SerializedName("pod_m")
+    val podM: Float? = null,
+    /**
+     * RR intervals that came after the previous point up to this one, milliseconds, oldest
+     * first (before the first fix: all in the first point); null when none came.
+     */
+    @SerializedName("rr")
+    val rr: List<Int>? = null
 )
 
 /**

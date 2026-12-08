@@ -1,10 +1,12 @@
 # Runner - Running Workout Tracking App
 
+[![Download APK](https://img.shields.io/github/v/release/drrhaos/runner?label=Download%20APK&logo=android&color=3DB46D)](https://github.com/drrhaos/runner/releases/latest) [![Downloads](https://img.shields.io/github/downloads/drrhaos/runner/total?label=downloads)](https://github.com/drrhaos/runner/releases) [![CI](https://github.com/drrhaos/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/drrhaos/runner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/drrhaos/runner)](LICENSE)
+
 🇬🇧 English | [🇷🇺 Русский](README.md)
 
-Android application for tracking running workouts with GPS tracking, maps, statistics, data export and import.
+Open-source running tracker for Android: GPS workouts on a map, interval training plans, voice coaching, Bluetooth heart-rate sensors, heart rate zones, HRV, personal records and auto-pause. GPX, TCX and FIT import and export. No account: your workouts stay on your phone.
 
-Package ID: `com.runner.academy`.
+Android 8.0 and newer · Package ID: `com.runner.academy`.
 
 ## 📸 Screenshots
 
@@ -20,10 +22,13 @@ Package ID: `com.runner.academy`.
 Runner is a full-featured running app that allows you to:
 - Track workouts in real-time using GPS
 - View your route on an interactive map
-- Follow **training plans** and base interval workouts
-- Analyze workout statistics
+- Follow **training plans** and base interval workouts with a pace or heart rate zone target
+- Hear **voice coaching**: distance, pace, heart rate, interval changes
+- Connect a **Bluetooth heart-rate sensor**: heart rate, zones, an aerobic threshold estimate from HRV
+- Analyze workout statistics: pace, cadence, elevation gain, **personal records**
 - Save history of all workouts
 - Export and import data (JSON, GPX, TCX, FIT, CSV)
+- Keep everything off the cloud: no account, your data stays on your phone
 
 ## ✨ Key Features
 
@@ -47,6 +52,7 @@ Runner is a full-featured running app that allows you to:
 - Current and average pace (min/km)
 - Calories burned
 - Heart rate (bpm) — UI placeholder; sensor integration is planned
+- HRV (beta) in the details of a workout with RR intervals: an aerobic threshold estimate from DFA alpha1, RMSSD, the share of artifacts
 
 ### 🗺️ Map
 - **OpenStreetMap** (Mapnik) in both themes, no API keys; in dark theme tiles are darkened with a colour filter (water and parks keep their colours)
@@ -87,6 +93,7 @@ On **My Workouts**, the **+** FAB opens a speed dial:
 **Import**
 - **JSON backup** — including older `com.example.runner` / `export-all-workouts-example` builds (no `isFavorite`, no `after_gap` on points)
 - **Workout files** — GPX, TCX, FIT, `.gz` and ZIP archives (full exports of running services, nested archives, the app backup inside); the format is told by content, not by extension, anything else (photos, JSON summaries) is skipped silently
+- Workout files bring their per-point heart rate and cadence; a FIT file also its step length and RR intervals
 - **Folder** — recursive, each file told by content (a GPX in `.txt` too); photos, videos and sound are not opened. A TCX or FIT without GPS (treadmill) or with a frozen GPS is imported from its lap or session totals: distance, time, calories, no track
 - Workouts overlapping saved ones (or each other) in time are put aside and reviewed on the **Import conflicts** screen (a banner in My Workouts): skip, replace or keep both. Importing the same files again creates no duplicates
 
@@ -286,7 +293,7 @@ Each track point contains:
 - **JSON backup** (`formatVersion = 1`): full snapshot for migrating between installs / package IDs
   - Compatible with exports from `com.example.runner` (`feature/export-all-workouts-example`)
   - Legacy tracks without `after_gap`/`source` are normalized on import
-- **GPX**: standard fitness format (single workout or ZIP of all tracks)
+- **GPX**: standard fitness format (single workout or ZIP of all tracks); per-point heart rate and cadence in the TrackPointExtension
   - Opens in other running apps and services
 - **CSV**: statistics / workout list for spreadsheets
 

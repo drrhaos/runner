@@ -41,9 +41,9 @@ class FakeHeartRateSensor(link: SensorLink = SensorLink.IDLE) : HeartRateSensor 
         }
     }
 
-    /** A sample at [atNanos]; [bpm] null is "no contact". */
-    fun emit(bpm: Int?, atNanos: Long) {
-        _samples.tryEmit(HeartRateSample(atNanos, bpm))
+    /** A sample at [atNanos]; [bpm] null is "no contact"; [rrMs] the kept RR intervals, [rrDropped] the others. */
+    fun emit(bpm: Int?, atNanos: Long, rrMs: List<Int> = emptyList(), rrDropped: Int = 0) {
+        _samples.tryEmit(HeartRateSample(atNanos, bpm, rrMs, rrDropped))
     }
 
     fun setLink(link: SensorLink, batteryPercent: Int? = _status.value.batteryPercent, lastSeenAt: Long? = _status.value.lastSeenAt) {

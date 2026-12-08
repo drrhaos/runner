@@ -61,7 +61,7 @@ object RoutePreviewCodec {
             out.append(SEPARATOR)
             when (run) {
                 is TrackRun.Gap -> out.append(GAP)
-                is TrackRun.Bridge -> out.append(if (run.fromPedometer) STEP_BRIDGE else BRIDGE)
+                is TrackRun.Bridge -> out.append(if (run.estimated) STEP_BRIDGE else BRIDGE)
                 is TrackRun.Solid -> {
                     out.append(SOLID_PREFIX)
                     run.points.forEachIndexed { index, point ->

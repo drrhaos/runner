@@ -2,6 +2,7 @@ package com.runner.academy.service
 
 import android.os.SystemClock
 import com.runner.academy.sensor.HeartRateDisplay
+import com.runner.academy.sensor.HeartRateSample
 import com.runner.academy.sensor.HeartRateSensor
 import com.runner.academy.sensor.SensorLease
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,7 @@ class HeartRateTracker(
                 synchronized(this@HeartRateTracker) {
                     if (lease != null) {
                         history.add(sample)
+                        if (sample.rrMs.isNotEmpty() || sample.rrDropped > 0) keepWaiting(sample)
                         if (sample.bpm != null) {
                             lastValidNanos = maxOf(lastValidNanos ?: sample.elapsedNanos, sample.elapsedNanos)
                         }
@@ -59,8 +61,46 @@ class HeartRateTracker(
         lease?.release()
         lease = null
         history.clear()
+        waitingRr.clear()
+        droppedWaiting = 0
         lastValidNanos = null
     }
+
+    /** Samples with RR intervals no fix has taken yet, in arrival order, at most [MAX_WAITING_SAMPLES]. */
+    private val waitingRr = ArrayDeque<HeartRateSample>()
+
+    /** RR intervals of samples pushed out of [waitingRr] since the last [takeRr]. */
+    private var droppedWaiting = 0
+
+    /** Over [MAX_WAITING_SAMPLES] the oldest go (an hour without a fix), counted as not kept. */
+    private fun keepWaiting(sample: HeartRateSample) {
+        waitingRr.addLast(sample)
+        if (waitingRr.size > MAX_WAITING_SAMPLES) {
+            val oldest = waitingRr.removeFirst()
+            droppedWaiting += oldest.rrMs.size + oldest.rrDropped
+        }
+    }
+
+    /**
+     * The RR intervals for a fix at [elapsedNanos] (the point's `rr`): those of the samples up
+     * to that time no fix took before, and how many intervals were not kept since. The paused
+     * service takes them too and drops them: the beats of a pause belong to no point.
+     */
+    @Synchronized
+    fun takeRr(elapsedNanos: Long): RrTake {
+        val intervals = ArrayList<Int>()
+        var dropped = droppedWaiting
+        droppedWaiting = 0
+        while (waitingRr.isNotEmpty() && waitingRr.first().elapsedNanos <= elapsedNanos) {
+            val sample = waitingRr.removeFirst()
+            intervals += sample.rrMs
+            dropped += sample.rrDropped
+        }
+        return RrTake(intervals.ifEmpty { null }, dropped)
+    }
+
+    /** What [takeRr] gives a fix: its RR intervals (null: none) and the count of those not kept. */
+    data class RrTake(val intervals: List<Int>?, val dropped: Int)
 
     /**
      * The time of the newest valid sample since [start] (kept past the 2-minute history); null
@@ -81,5 +121,8 @@ class HeartRateTracker(
 
     companion object {
         const val LEASE_OWNER = "workout"
+
+        /** An hour of samples at 1 Hz with no fix to take them. */
+        const val MAX_WAITING_SAMPLES = 3_600
     }
 }

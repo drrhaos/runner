@@ -21,7 +21,7 @@ import kotlin.math.roundToLong
 object BestEfforts {
 
     /**
-     * Largest share of a window bridged by steps ([LocationSource.PEDOMETER]) for it to count;
+     * Largest share of a window bridged by an estimate ([LocationSource.estimated]) for it to count;
      * above zero the record is marked approximate.
      */
     const val MAX_STEPS_SHARE = 0.10f
@@ -60,7 +60,7 @@ object BestEfforts {
                     val point = points[i]
                     val step = TrackGeometry.stepDistanceMeters(prev, point).toDouble()
                         .takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-                    val bySteps = TrackGeometry.isBridgeStep(point) && point.source == LocationSource.PEDOMETER.name
+                    val bySteps = TrackGeometry.isBridgeStep(point) && LocationSource.isEstimated(point.source)
                     d[i] = d[i - 1] + step
                     s[i] = s[i - 1] + if (bySteps) step else 0.0
                     // Time never runs back: a step with an earlier timestamp takes no time

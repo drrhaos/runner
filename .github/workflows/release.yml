@@ -87,7 +87,7 @@ jobs:
           echo "path=$DEST" >> "$GITHUB_OUTPUT"
 
       # The version's section of both changelogs ("## X.Y.Z — `v.X.Y.Z`"); a tag with no
-      # section of its own (a prerelease aN) gets GitHub's generated notes instead
+      # section of its own gets GitHub's generated notes instead
       - name: Release notes from the changelog
         id: notes
         run: bash .github/scripts/release-notes.sh "${{ steps.version.outputs.version }}" release-notes.md
@@ -96,6 +96,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ steps.version.outputs.tag }}
+          # X.Y.ZaN is alpha N of X.Y.Z: a pre-release, never the latest release
+          prerelease: ${{ contains(steps.version.outputs.version, 'a') }}
           files: ${{ steps.apk.outputs.path }}
           generate_release_notes: ${{ steps.notes.outputs.found != 'true' }}
           body_path: release-notes.md

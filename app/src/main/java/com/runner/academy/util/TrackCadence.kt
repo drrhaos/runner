@@ -25,8 +25,28 @@ object TrackCadence {
      * stretches without steps (no sensor, a revoked permission) count in neither sum.
      * Null: no such pairs, under a minute of their moving time, or no step counted at all
      * (a silent sensor is no data, not a cadence of zero).
+     *
+     * A track without any step counter (an imported file, a foot pod alone) averages the
+     * [TrackPoint.cadence] of its points instead ([pointAverage]).
      */
-    fun average(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
+    fun average(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? =
+        if (points.any { it.steps != null }) stepAverage(points, pauses) else pointAverage(points, pauses)
+
+    /**
+     * Steps per minute of a file's running cadence, which counts the strides of one foot (GPX
+     * `cad`, TCX `RunCadence`); null for none, zero or junk.
+     */
+    fun ofStrides(strides: Double?): Float? =
+        strides?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * 2).toFloat() }
+
+    /** Whether the track has cadence data at all: a step counter or per-point cadences. */
+    fun hasData(points: List<TrackPoint>): Boolean = points.any { it.steps != null || it.cadence != null }
+
+    /** The points' cadence over moving time ([TrackPauses.movingAverage]); null under a minute of it. */
+    private fun pointAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? =
+        TrackPauses.movingAverage(points, pauses, MIN_MOVING_MS) { it.cadence }
+
+    private fun stepAverage(points: List<TrackPoint>, pauses: List<PauseInterval>?): Float? {
         val manualPauses = pauses?.filter { it.kind == PauseKind.MANUAL }
         var steps = 0.0
         var movingMs = 0L

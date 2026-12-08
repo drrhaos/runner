@@ -1,6 +1,7 @@
 package com.runner.academy.service
 
 import android.location.Location
+import com.runner.academy.data.TrackPoint
 import com.runner.academy.util.GpsFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -250,5 +251,29 @@ class GpsLocationProcessorTest {
         val next = process(location(55.7600, 37.6173, time = 1_001_000L)) as GpsLocationProcessor.ProcessResult.Accepted
         assertFalse(next.afterGap)
         assertEquals(0f, next.segmentDistanceMeters, 0.01f)
+    }
+
+    @Test
+    fun `a fix's rr intervals go into its raw point`() {
+        val result = processor.processLocation(
+            location(55.75, 37.60, 1_000L),
+            mutableListOf(), mutableListOf(), mutableListOf(),
+            rr = listOf(410, 420)
+        )
+
+        assertEquals(listOf(410, 420), result.rawTrackDataPoints.single().rr)
+    }
+
+    @Test
+    fun `thinning the raw points keeps every rr interval`() {
+        val raw = MutableList(GpsLocationProcessor.MAX_RAW_TRACK_POINTS + 2) { i ->
+            TrackPoint(55.75 + i * 1e-5, 37.60, i * 1_000L, 5f, 3f, null, rr = listOf(400 + i % 100))
+        }
+        val all = raw.flatMap { it.rr!! }
+
+        processor.decimateRawPointsIfNeeded(raw)
+
+        assertTrue(raw.size <= GpsLocationProcessor.MAX_RAW_TRACK_POINTS)
+        assertEquals(all, raw.flatMap { it.rr.orEmpty() })
     }
 }

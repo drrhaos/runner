@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Runner does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. English or Russian is fine.
+        Security problems go to a private advisory instead: see SECURITY.md.
+        Please do not attach a real track or a backup of your workouts unless you are fine with it being public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a workout with ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings → About.
+      placeholder: 0.1.8a1
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version and phone model
+      placeholder: Android 14, Test Phone 7
+    validations:
+      required: true
+  - type: textarea
+    id: sensors
+    attributes:
+      label: Sensors
+      description: A heart-rate sensor or other Bluetooth device in use, if any.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs or GPS diagnostics
+      description: Debug builds can write GPS diagnostics; attach the file if the problem is about tracking.

@@ -39,16 +39,44 @@ class TcxImporterTest {
         </Lap>
     """
 
-    private fun point(time: String, lat: Double?, lon: Double?, ele: Double? = null, hr: String? = null, speed: String? = null) = """
+    private fun point(
+        time: String,
+        lat: Double?,
+        lon: Double?,
+        ele: Double? = null,
+        hr: String? = null,
+        speed: String? = null,
+        runCadence: String? = null
+    ) = """
         <Trackpoint>
           <Time>$time</Time>
           ${if (lat != null && lon != null) "<Position><LatitudeDegrees>$lat</LatitudeDegrees><LongitudeDegrees>$lon</LongitudeDegrees></Position>" else ""}
           ${ele?.let { "<AltitudeMeters>$it</AltitudeMeters>" } ?: ""}
           <DistanceMeters>12.5</DistanceMeters>
           ${hr?.let { "<HeartRateBpm xsi:type=\"HeartRateInBeatsPerMinute_t\"><Value>$it</Value></HeartRateBpm>" } ?: ""}
-          ${speed?.let { "<Extensions><ns3:TPX><ns3:Speed>$it</ns3:Speed></ns3:TPX></Extensions>" } ?: ""}
+          ${if (speed != null || runCadence != null) "<Extensions><ns3:TPX>" else ""}
+          ${speed?.let { "<ns3:Speed>$it</ns3:Speed>" } ?: ""}
+          ${runCadence?.let { "<ns3:RunCadence>$it</ns3:RunCadence>" } ?: ""}
+          ${if (speed != null || runCadence != null) "</ns3:TPX></Extensions>" else ""}
         </Trackpoint>
     """
+
+    @Test
+    fun runCadenceOfAPoint_isReadAsSteps() {
+        val xml = tcx(
+            lap(
+                "2018-01-23T07:00:00+00:00", 600.0, 260.0, 0.0,
+                point("2018-01-23T07:00:00+00:00", 55.7558, 37.6176, runCadence = "86") +
+                    point("2018-01-23T07:05:00+00:00", 55.7568, 37.6186, speed = "3.1", runCadence = "88") +
+                    point("2018-01-23T07:10:00+00:00", 55.7578, 37.6196, runCadence = "x")
+            )
+        )
+
+        val track = TrackDataJson.parse(TcxImporter.parseTcx(xml).trackData)!!
+
+        assertEquals(listOf(172f, 176f, null), track.points.map { it.cadence })
+        assertEquals(3.1f, track.points[1].speed)
+    }
 
     @Test
     fun gpsTrack_isImportedWithPointsHeartRateAndAltitude() {
