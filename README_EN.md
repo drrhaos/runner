@@ -1,10 +1,12 @@
 # Runner - Running Workout Tracking App
 
+[![Download APK](https://img.shields.io/github/v/release/drrhaos/runner?label=Download%20APK&logo=android&color=3DB46D)](https://github.com/drrhaos/runner/releases/latest) [![Downloads](https://img.shields.io/github/downloads/drrhaos/runner/total?label=downloads)](https://github.com/drrhaos/runner/releases) [![CI](https://github.com/drrhaos/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/drrhaos/runner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/drrhaos/runner)](LICENSE)
+
 🇬🇧 English | [🇷🇺 Русский](README.md)
 
 Open-source running tracker for Android: GPS workouts on a map, interval training plans, voice coaching, Bluetooth heart-rate sensors, heart rate zones, HRV, personal records and auto-pause. GPX, TCX and FIT import and export. No account: your workouts stay on your phone.
 
-**[Download the APK](https://github.com/drrhaos/runner/releases)** · Android 8.0 and newer · Package ID: `com.runner.academy`.
+Android 8.0 and newer · Package ID: `com.runner.academy`.
 
 ## 📸 Screenshots
 
