@@ -1,10 +1,12 @@
 # Runner - Приложение для трекинга беговых тренировок
 
+[![Скачать APK](https://img.shields.io/github/v/release/drrhaos/runner?label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20APK&logo=android&color=3DB46D)](https://github.com/drrhaos/runner/releases/latest) [![Downloads](https://img.shields.io/github/downloads/drrhaos/runner/total?label=downloads)](https://github.com/drrhaos/runner/releases) [![CI](https://github.com/drrhaos/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/drrhaos/runner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/drrhaos/runner)](LICENSE)
+
 [🇬🇧 English](README_EN.md) | 🇷🇺 Русский
 
 Беговой трекер для Android с открытым исходным кодом: GPS-тренировки на карте, интервальные планы, голосовые подсказки, пульсометры по Bluetooth, пульсовые зоны, ВСР, личные рекорды и автопауза. Импорт и экспорт GPX, TCX и FIT. Без аккаунта: тренировки хранятся только на телефоне.
 
-**[Скачать APK](https://github.com/drrhaos/runner/releases)** · Android 8.0 и новее · Package ID: `com.runner.academy`.
+Android 8.0 и новее · Package ID: `com.runner.academy`.
 
 ## 📸 Скриншоты
 
