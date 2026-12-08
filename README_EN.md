@@ -2,9 +2,9 @@
 
 🇬🇧 English | [🇷🇺 Русский](README.md)
 
-Android application for tracking running workouts with GPS tracking, maps, statistics, data export and import.
+Open-source running tracker for Android: GPS workouts on a map, interval training plans, voice coaching, Bluetooth heart-rate sensors, heart rate zones, HRV, personal records and auto-pause. GPX, TCX and FIT import and export. No account: your workouts stay on your phone.
 
-Package ID: `com.runner.academy`.
+**[Download the APK](https://github.com/drrhaos/runner/releases)** · Android 8.0 and newer · Package ID: `com.runner.academy`.
 
 ## 📸 Screenshots
 
@@ -20,10 +20,13 @@ Package ID: `com.runner.academy`.
 Runner is a full-featured running app that allows you to:
 - Track workouts in real-time using GPS
 - View your route on an interactive map
-- Follow **training plans** and base interval workouts
-- Analyze workout statistics
+- Follow **training plans** and base interval workouts with a pace or heart rate zone target
+- Hear **voice coaching**: distance, pace, heart rate, interval changes
+- Connect a **Bluetooth heart-rate sensor**: heart rate, zones, an aerobic threshold estimate from HRV
+- Analyze workout statistics: pace, cadence, elevation gain, **personal records**
 - Save history of all workouts
 - Export and import data (JSON, GPX, TCX, FIT, CSV)
+- Keep everything off the cloud: no account, your data stays on your phone
 
 ## ✨ Key Features
 
