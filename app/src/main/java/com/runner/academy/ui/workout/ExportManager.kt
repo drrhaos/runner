@@ -90,7 +90,7 @@ class ExportManager(
             dateFormat.format(workout.date),
             String.format(Locale.getDefault(), "%.2f", workout.distance),
             FormatUtils.formatTime(workout.duration),
-            FormatUtils.formatPace(workout.avgPace),
+            FormatUtils.formatPace(workout.avgPace, context),
             caloriesDisplay
         )
         ShareExports.sharePlainText(

@@ -1,0 +1,30 @@
+name: Translation
+description: Translate Runner into a language, or fix a translated string
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping! How to translate: [Translating Runner](https://github.com/drrhaos/runner/blob/master/CONTRIBUTING.md#translating-runner).
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: Its name and code, e.g. "German (de)" or "Portuguese, Brazil (pt-BR)".
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What it is about
+      options:
+        - I will translate the app into this language
+        - A string in an existing translation is wrong or unclear
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: For a wrong string, the screen where it shows, the text now and what it should say.

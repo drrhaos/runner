@@ -24,6 +24,23 @@ val RELEASE_STAGE = 99
  * Releases up to 0.1.7 used PATCH*100 (0.1.7 → 10700), which every later code is above.
  * Fails the build on any other shape so a release can never ship with versionCode 1.
  */
+/**
+ * The BCP 47 tag of a values folder's language qualifier ("ru", "pt-rBR" → "pt-BR",
+ * "b+sr+Latn" → "sr-Latn"); null for qualifiers that are not a language ("night", "car").
+ */
+fun languageTagOf(qualifier: String): String? {
+    val first = qualifier.substringBefore('-')
+    return when {
+        qualifier.startsWith("b+") -> qualifier.removePrefix("b+").substringBefore('-').replace('+', '-')
+        // "car" is the only three-letter qualifier that is not a language
+        Regex("[a-z]{2,3}").matches(first) && first != "car" -> {
+            val region = Regex("""^[a-z]{2,3}-r([A-Z]{2}|\d{3})(?:-|$)""").find(qualifier)?.groupValues?.get(1)
+            if (region != null) "$first-$region" else first
+        }
+        else -> null
+    }
+}
+
 fun versionCodeFromName(name: String): Int {
     val match = requireNotNull(Regex("""^(\d+)\.(\d+)\.(\d+)(?:a(\d+))?$""").matchEntire(name)) {
         "versionName '$name' must look like MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCHaN"
@@ -63,6 +80,22 @@ android {
         versionName = releaseVersionName ?: "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The app's languages for the in-app picker: the base one (res/resources.properties),
+        // then one per res/values-<qualifier>/strings.xml — a new translation needs no code.
+        val appLanguages = listOf("en") + file("src/main/res").listFiles().orEmpty()
+            .filter { it.name.startsWith("values-") && it.resolve("strings.xml").isFile }
+            .mapNotNull { languageTagOf(it.name.removePrefix("values-")) }
+            .sorted()
+        buildConfigField(
+            "String[]", "APP_LANGUAGES",
+            appLanguages.joinToString(prefix = "{", postfix = "}") { "\"$it\"" }
+        )
+    }
+
+    // Android 13+ lists the app's languages in system settings (from the same res folders)
+    androidResources {
+        generateLocaleConfig = true
     }
 
     signingConfigs {
@@ -129,6 +162,8 @@ android {
         // checkDependencies scans all AARs and is very slow on shared/network FS
         checkDependencies = false
         quiet = false
+        // A partial translation is welcome: the missing strings show in English
+        warning += "MissingTranslation"
     }
 }
 

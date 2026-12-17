@@ -206,8 +206,7 @@
     <string name="settings_dialog_start_countdown_title">Countdown seconds before start</string>
     <string name="settings_start_countdown_changed">Countdown seconds changed</string>
     <string name="workout_starting_in">Start in %d…</string>
-    <string name="settings_language_en">English</string>
-    <string name="settings_language_ru">Russian</string>
+    <string name="settings_language_system">As in the system</string>
     <string name="settings_dialog_language_title">Application language</string>
     <string name="settings_language_changed">Language changed</string>
 

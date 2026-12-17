@@ -395,7 +395,7 @@
                         android:id="@+id/textView_language_value"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/settings_language_en"
+                        android:text="@string/settings_language_system"
                         android:textAppearance="@style/TextAppearance.Runner.Body"
                         android:textColor="?attr/colorPrimary" />
 
