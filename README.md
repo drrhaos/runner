@@ -1,168 +1,169 @@
-# Runner - Приложение для трекинга беговых тренировок
+# Runner - Running Workout Tracking App
 
-[![Скачать APK](https://img.shields.io/github/v/release/drrhaos/runner?label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20APK&logo=android&color=3DB46D)](https://github.com/drrhaos/runner/releases/latest) [![Downloads](https://img.shields.io/github/downloads/drrhaos/runner/total?label=downloads)](https://github.com/drrhaos/runner/releases) [![CI](https://github.com/drrhaos/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/drrhaos/runner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/drrhaos/runner)](LICENSE)
+[![Download APK](https://img.shields.io/github/v/release/drrhaos/runner?label=Download%20APK&logo=android&color=3DB46D)](https://github.com/drrhaos/runner/releases/latest) [![Downloads](https://img.shields.io/github/downloads/drrhaos/runner/total?label=downloads)](https://github.com/drrhaos/runner/releases) [![CI](https://github.com/drrhaos/runner/actions/workflows/ci.yml/badge.svg)](https://github.com/drrhaos/runner/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/drrhaos/runner)](LICENSE)
 
-[🇬🇧 English](README_EN.md) | 🇷🇺 Русский
+🇬🇧 English | [🇷🇺 Русский](README_RU.md)
 
-Беговой трекер для Android с открытым исходным кодом: GPS-тренировки на карте, интервальные планы, голосовые подсказки, пульсометры по Bluetooth, пульсовые зоны, ВСР, личные рекорды и автопауза. Импорт и экспорт GPX, TCX и FIT. Без аккаунта: тренировки хранятся только на телефоне.
+Open-source running tracker for Android: GPS workouts on a map, interval training plans, voice coaching, Bluetooth heart-rate sensors, heart rate zones, HRV, personal records and auto-pause. GPX, TCX and FIT import and export. No account: your workouts stay on your phone.
 
-Android 8.0 и новее · Package ID: `com.runner.academy`.
+Android 8.0 and newer · Package ID: `com.runner.academy`.
 
-## 📸 Скриншоты
+## 📸 Screenshots
 
 <p align="center">
-  <img src="screenshot/Workout.png" width="200" alt="Трекинг тренировки" />
-  <img src="screenshot/Plan.png" width="200" alt="Мой план" />
-  <img src="screenshot/SideBar.png" width="200" alt="Боковое меню" />
-  <img src="screenshot/Settings.png" width="200" alt="Настройки" />
+  <img src="screenshot/Workout.png" width="200" alt="Workout tracking" />
+  <img src="screenshot/Plan.png" width="200" alt="My plan" />
+  <img src="screenshot/SideBar.png" width="200" alt="Side menu" />
+  <img src="screenshot/Settings.png" width="200" alt="Settings" />
 </p>
 
-## 📱 Описание
+## 📱 Description
 
-Runner - это полнофункциональное приложение для бегунов, которое позволяет:
-- Отслеживать тренировки в реальном времени с помощью GPS
-- Просматривать маршрут на интерактивной карте
-- Вести **планы тренировок** и базовые интервальные тренировки с целью по темпу или пульсовой зоне
-- Слушать **голосовые подсказки**: дистанция, темп, пульс, смена интервалов
-- Подключать **пульсометр по Bluetooth**: пульс, зоны, оценка аэробного порога по ВСР
-- Анализировать статистику тренировок: темп, каденс, набор высоты, **личные рекорды**
-- Сохранять историю всех тренировок
-- Экспортировать и импортировать данные (JSON, GPX, TCX, FIT, CSV)
-- Ничего не отдавать в облако: аккаунт не нужен, данные остаются на телефоне
+Runner is a full-featured running app that allows you to:
+- Track workouts in real-time using GPS
+- View your route on an interactive map
+- Follow **training plans** and base interval workouts with a pace or heart rate zone target
+- Hear **voice coaching**: distance, pace, heart rate, interval changes
+- Connect a **Bluetooth heart-rate sensor**: heart rate, zones, an aerobic threshold estimate from HRV
+- Analyze workout statistics: pace, cadence, elevation gain, **personal records**
+- Save history of all workouts
+- Export and import data (JSON, GPX, TCX, FIT, CSV)
+- Keep everything off the cloud: no account, your data stays on your phone
 
-## ✨ Основные возможности
+## ✨ Key Features
 
-### 🏃 Трекинг тренировок
-- **GPS-трекинг в реальном времени** с отображением маршрута на карте
-- **Индикатор качества GPS** — компактные полоски в полупрозрачном круге (не отвлекают от карты)
-- **Автоматическое центрирование карты** на текущем местоположении
-- **Кнопка «моя позиция»** — такой же размер, что и GPS-индикатор; появляется при смещении карты
-- **Отображение текущего местоположения** с маркером на карте
-- **Выбор режима перед стартом**: лёгкий бег → тренировка по плану (если есть активный план на сегодня, выбирается по умолчанию) → список базовых тренировок
-- **Цветная шкала интервалов** (разминка / работа / восстановление / заминка) с текущим статусом и прогрессом
-- **Голосовое объявление** смены интервала (если включена голосовая обратная связь)
-- **Обратный отсчёт** перед стартом (настраивается 3–30 с)
-- **Пауза и возобновление** тренировки
-- **Длительное удержание** кнопки остановки (3 секунды) для предотвращения случайной остановки
+### 🏃 Workout Tracking
+- **Real-time GPS tracking** with route display on map
+- **GPS signal indicator** — compact bars in a translucent circle (subtle on the map)
+- **Automatic map centering** on current location
+- **My location button** — same size as the GPS indicator; appears when the map is panned
+- **Current location** marker on the map
+- **Mode selection before start**: easy run → today’s plan workout (default when a planned day exists) → base workout templates
+- **Colored interval scale** (warm-up / work / recovery / cool-down) with current status and progress
+- **Spoken interval changes** when voice feedback is enabled
+- **Countdown timer** before workout start (configurable 3–30 s)
+- **Pause and resume** workout
+- **Long press** stop button (3 seconds) to prevent accidental stops
 
-### 📊 Метрики тренировки
-- Время тренировки (часы:минуты:секунды)
-- Пройденная дистанция (км)
-- Средняя скорость (км/ч)
-- Текущий и средний темп (мин/км)
-- Сожженные калории
-- Пульс (уд/мин) — UI-заглушка; интеграция с датчиками планируется
-- ВСР (бета) в деталях тренировки с RR-интервалами: оценка аэробного порога по DFA α1, RMSSD, доля артефактов
+### 📊 Workout Metrics
+- Workout time (hours:minutes:seconds)
+- Distance traveled (km)
+- Average speed (km/h)
+- Current and average pace (min/km)
+- Calories burned
+- Heart rate (bpm) — UI placeholder; sensor integration is planned
+- HRV (beta) in the details of a workout with RR intervals: an aerobic threshold estimate from DFA alpha1, RMSSD, the share of artifacts
 
-### 🗺️ Карта
-- **OpenStreetMap** (Mapnik) в обеих темах, без API-ключей; в тёмной теме тайлы затемняются цветовым фильтром (вода и парки сохраняют цвет)
-- Интерактивная карта с жестами масштабирования и прокрутки
-- Отображение трека тренировки красной линией; разрывы GPS — пунктиром
-- Автоматическая ориентация карты по направлению движения
-- Плавная анимация при центрировании
+### 🗺️ Map
+- **OpenStreetMap** (Mapnik) in both themes, no API keys; in dark theme tiles are darkened with a colour filter (water and parks keep their colours)
+- Interactive map with zoom and scroll gestures
+- Workout track as a red line; GPS gaps shown as dashed segments
+- Automatic map orientation based on movement direction
+- Smooth animation when centering
 
-### 📈 Статистика и история
-- Просмотр истории всех тренировок
-- Детальная информация о каждой тренировке (карта, графики)
-- Статистика по типам тренировок
-- **Избранные маршруты** — фильтр «Все / Избранное» в списке
-- **Редактирование** тренировки и выбор маршрута из уже сохранённых: время точек нового маршрута переносится с записанного трека (или распределяется по указанной длительности), графики и показатели пересчитываются
+### 📈 Statistics and history
+- View history of all workouts
+- Detailed information about each workout (map, charts)
+- Statistics by workout type
+- **Favorite routes** — All / Favorites filter on the list
+- **Edit** a workout and pick a route from saved workouts: the new route's timing is taken from the recorded track (or spread over the entered duration), charts and metrics are recalculated
 
-### ⚙️ Настройки
-- Вес, рост, возраст пользователя
-- Пол (мужской/женский)
-- Система единиц (метрическая/имперская)
-- Режим темы (светлая/темная/системная)
-- Голосовая обратная связь
-- **Обратный отсчёт перед стартом** (3, 5, 10, 15 или 30 секунд)
+### ⚙️ Settings
+- User weight, height, age
+- Gender (male/female)
+- Unit system (metric/imperial)
+- Theme mode (light/dark/system)
+- App language (as in the system, or any translated one)
+- Voice feedback
+- **Start countdown** (3, 5, 10, 15, or 30 seconds)
 
-### 📋 Планы тренировок
-- **Мой план** — календарь с активным планом, детали дня и действие «Выбрать план тренировок»
-- **Планы тренировок** — создание планов; внутри раздела — **базовые тренировки** (шаблоны с сегментами и иконками интенсивности); JSON импорт/экспорт планов вместе с базовыми
-- На экране трекинга: выбор «По плану: …» в списке режимов (без отдельной галочки), цветная шкала отрезков, отметка дня плана как выполненного после сохранения
+### 📋 Training plans
+- **My plan** — calendar with the active plan, day details, and “Choose training plan”
+- **Training plans** — create plans; **base workouts** (templates with segments and intensity icons) live in this section; JSON import/export of plans with base workouts
+- On tracking: pick “Plan: …” from the mode list (no separate toggle), colored segment scale, mark the planned day done after save
 
-### 💾 Экспорт и импорт
-На экране **«Мои тренировки»** кнопка **+** (speed dial):
+### 💾 Export and import
+On **My Workouts**, the **+** FAB opens a speed dial:
 
-**Экспорт**
-- **JSON backup** — полный бэкап всех тренировок (включая `trackData`), файл `runner_workouts_backup_*.json`
-- **GPX (ZIP)** — архив GPX по тренировкам с треком
-- Экспорт одной тренировки в **GPX** с экрана деталей
-- Экспорт статистики в **CSV**
+**Export**
+- **JSON backup** — full backup of all workouts (including `trackData`), file `runner_workouts_backup_*.json`
+- **GPX (ZIP)** — archive of GPX files for workouts that have a track
+- Single-workout **GPX** from the detail screen
+- Statistics **CSV** export
 
-**Импорт**
-- **JSON backup** — в том числе из старых сборок `com.example.runner` / ветки `export-all-workouts-example` (без `isFavorite`, без `after_gap` в точках)
-- **Файлы тренировок** — GPX, TCX, FIT, сжатые `.gz` и ZIP-архивы (полные выгрузки беговых сервисов, вложенные архивы, бэкап приложения внутри); формат узнаётся по содержимому, не по расширению, всё остальное (фото, JSON-сводки) молча пропускается
-- Из файлов тренировок читаются пульс и каденс по точкам; из FIT — ещё длина шага и RR-интервалы
-- **Папка** — рекурсивно, каждый файл распознаётся по содержимому (GPX в `.txt` тоже), фото, видео и аудио не открываются. TCX и FIT без GPS (беговая дорожка) или с «застывшим» GPS импортируются по итогам кругов или сессии — дистанция, время, калории, без трека
-- Тренировки, пересекающиеся по времени с уже сохранёнными (или друг с другом), откладываются и разбираются на экране **«Совпадения при импорте»** (баннер в «Моих тренировках»): пропустить, заменить или оставить обе. Повторный импорт тех же файлов не создаёт дублей
+**Import**
+- **JSON backup** — including older `com.example.runner` / `export-all-workouts-example` builds (no `isFavorite`, no `after_gap` on points)
+- **Workout files** — GPX, TCX, FIT, `.gz` and ZIP archives (full exports of running services, nested archives, the app backup inside); the format is told by content, not by extension, anything else (photos, JSON summaries) is skipped silently
+- Workout files bring their per-point heart rate and cadence; a FIT file also its step length and RR intervals
+- **Folder** — recursive, each file told by content (a GPX in `.txt` too); photos, videos and sound are not opened. A TCX or FIT without GPS (treadmill) or with a frozen GPS is imported from its lap or session totals: distance, time, calories, no track
+- Workouts overlapping saved ones (or each other) in time are put aside and reviewed on the **Import conflicts** screen (a banner in My Workouts): skip, replace or keep both. Importing the same files again creates no duplicates
 
-### 🎨 Интерфейс
-- Material 3 с оформлением в духе iOS (system blue, grouped backgrounds, плоские карточки)
-- Поддержка тёмной и светлой темы
-- Адаптивный дизайн
-- Интуитивная навигация через боковое меню
+### 🎨 Interface
+- Material 3 with an iOS-inspired look (system blue, grouped backgrounds, flat cards)
+- Dark and light theme support
+- Responsive design
+- Intuitive navigation through side menu
 
-## 🔥 Расчет калорий
+## 🔥 Calorie Calculation
 
-Приложение рассчитывает сожженные калории на основе упрощенной формулы, которая учитывает вес пользователя и пройденную дистанцию.
+The app calculates calories burned based on a simplified formula that takes into account user weight and distance traveled.
 
-### Формула расчета
+### Calculation Formula
 
 ```
-Калории = Дистанция (км) × Вес (кг)
+Calories = Distance (km) × Weight (kg)
 ```
 
-**Примеры:**
-- При весе 70 кг и дистанции 5 км: `5 × 70 = 350 ккал`
-- При весе 60 кг и дистанции 10 км: `10 × 60 = 600 ккал`
-- При весе 80 кг и дистанции 3 км: `3 × 80 = 240 ккал`
+**Examples:**
+- With weight 70 kg and distance 5 km: `5 × 70 = 350 kcal`
+- With weight 60 kg and distance 10 km: `10 × 60 = 600 kcal`
+- With weight 80 kg and distance 3 km: `3 × 80 = 240 kcal`
 
-### Особенности
+### Features
 
-- **Учитывается вес пользователя**: Чем больше вес, тем больше калорий сжигается при той же дистанции
-- **Пропорциональность дистанции**: Калории прямо пропорциональны пройденному расстоянию
-- **Значение по умолчанию**: Если вес не указан в настройках, используется значение 70 кг
-- **Обновление в реальном времени**: Калории пересчитываются при каждом обновлении GPS-координат
+- **User weight is considered**: The greater the weight, the more calories burned for the same distance
+- **Distance proportionality**: Calories are directly proportional to distance traveled
+- **Default value**: If weight is not specified in settings, 70 kg is used
+- **Real-time updates**: Calories are recalculated on each GPS coordinate update
 
-### Важно
+### Important
 
-⚠️ **Примечание**: Это упрощенная формула для приблизительной оценки. Реальное количество сожженных калорий зависит от множества факторов:
-- Индивидуальный метаболизм
-- Скорость бега
-- Рельеф местности (подъемы/спуски)
-- Погодные условия
-- Физическая форма
+⚠️ **Note**: This is a simplified formula for approximate estimation. The actual number of calories burned depends on many factors:
+- Individual metabolism
+- Running speed
+- Terrain (uphills/downhills)
+- Weather conditions
+- Physical fitness
 
-Для более точных расчетов рекомендуется использовать специализированные фитнес-браслеты или приложения с интеграцией датчиков пульса.
+For more accurate calculations, it is recommended to use specialized fitness trackers or apps with heart rate sensor integration.
 
-## ⚙️ Логика работы приложения
+## ⚙️ Application Logic
 
-### Архитектура
+### Architecture
 
-Приложение построено на архитектуре **MVVM (Model-View-ViewModel)** с использованием следующих компонентов:
+The app is built on **MVVM (Model-View-ViewModel)** architecture using the following components:
 
 #### 1. **View (UI Layer)**
-- `Fragment` - экраны приложения (Tracking, Workouts, Statistics, Settings)
-- `Activity` - главная активность с навигацией
-- ViewBinding для связи с XML-макетами
+- `Fragment` - app screens (Tracking, Workouts, Statistics, Settings)
+- `Activity` - main activity with navigation
+- ViewBinding for connection with XML layouts
 
 #### 2. **ViewModel**
-- Управляет бизнес-логикой и состоянием UI
-- Использует Kotlin StateFlow для реактивного обновления данных
-- Не зависит от Android-компонентов (легко тестируется)
+- Manages business logic and UI state
+- Uses Kotlin StateFlow for reactive data updates
+- Independent of Android components (easily testable)
 
 #### 3. **Model (Data Layer)**
-- `Room Database` - локальное хранилище тренировок
-- `WorkoutDao` - доступ к данным
-- `Workout`, `TrackPoint` - модели данных
+- `Room Database` - local workout storage
+- `WorkoutDao` - data access
+- `Workout`, `TrackPoint` - data models
 
 #### 4. **Service Layer**
-- `WorkoutTrackingService` - фоновый сервис для GPS-трекинга
-- Работает независимо от UI (продолжает работу при закрытии приложения)
-- Использует Foreground Service с уведомлением
+- `WorkoutTrackingService` - background service for GPS tracking
+- Works independently of UI (continues working when app is closed)
+- Uses Foreground Service with notification
 
-### Поток данных при трекинге
+### Data Flow During Tracking
 
 ```
 GPS → LocationCallback → GpsFilter → WorkoutTrackingService
@@ -174,342 +175,351 @@ GPS → LocationCallback → GpsFilter → WorkoutTrackingService
                             Fragment (UI Update)
 ```
 
-### GPS-трекинг
+### GPS Tracking
 
-#### Фильтрация GPS-данных
+#### GPS Data Filtering
 
-Приложение использует фильтрацию GPS-координат (пороги мягкие — городской GPS часто шумит):
+The app filters GPS coordinates with deliberately soft thresholds (urban GPS is often noisy):
 
-1. **Валидация координат**
-   - Проверка диапазона широты/долготы (-90..90, -180..180)
-   - Проверка на NaN и бесконечные значения
+1. **Coordinate Validation**
+   - Latitude/longitude range check (-90..90, -180..180)
+   - NaN and infinite value checks
 
-2. **Фильтрация по точности**
-   - Максимальная приемлемая точность: **150 метров**
-   - Точки хуже 150 м отклоняются
+2. **Accuracy Filtering**
+   - Maximum acceptable accuracy: **150 meters**
+   - Points worse than 150 m are rejected
 
-3. **Фильтрация выбросов**
-   - Максимальный «телепорт» между соседними точками: **800 метров**
-   - Расчётная скорость между точками с запасом ×1.75 от лимита типа тренировки
-   - Мгновенная скорость из GPS почти не режется (только абсурд ~180+ км/ч)
-   - Высота: отсев только при экстремальном скачке (шумный altitude не ломает трек)
+3. **Outlier Filtering**
+   - Absolute jump between consecutive points: **800 meters**
+   - Calculated speed between points with a ×1.75 margin over the workout-type cap
+   - Instantaneous GPS `speed` is barely used (only absurd values ~180+ km/h)
+   - Altitude: reject only extreme cliffs (noisy altitude does not break the track)
 
-4. **Разрывы GPS (gap)**
-   - После паузы фикса ~**20 с** следующая точка — якорь без фантомной дистанции (на карте — пунктир)
-   - Близкие точки (&lt; 2 м) не сбрасывают таймер разрыва
+4. **GPS gaps**
+   - After ~**20 s** without a fix, the next point re-anchors with no phantom distance (dashed on the map)
+   - Near-duplicate points (&lt; 2 m) do not reset the gap timer
 
-5. **Временная валидация**
-   - Отклонение точек с более ранним временем
-   - Ожидаемая дистанция с полом по лимиту скорости тренировки (не обнуляется при `speed = 0`)
+5. **Temporal Validation**
+   - Rejection of points with earlier time
+   - Expected distance floors on the workout speed cap (does not collapse when reported `speed = 0`)
 
-#### Обновление местоположения
+#### Location Updates
 
-- **Интервал обновления**: 2 секунды (настраивается)
-- **Минимальное расстояние**: 2 метра между точками
-- **Адаптивный интервал**: Интервал обновления может изменяться в зависимости от скорости движения
+- **Update interval**: 2 seconds (configurable)
+- **Minimum distance**: 2 meters between points
+- **Adaptive interval**: Update interval can change depending on movement speed
 
-### Состояния тренировки
+### Workout States
 
-Приложение управляет четырьмя состояниями тренировки:
+The app manages four workout states:
 
-1. **NOT_STARTED** - тренировка не запущена
-   - Отображается кнопка "Старт"
-   - GPS-индикатор показывает статус поиска сигнала
+1. **NOT_STARTED** - workout not started
+   - "Start" button is displayed
+   - GPS indicator shows signal search status
 
-2. **RUNNING** - тренировка активна
-   - Отслеживание GPS в реальном времени
-   - Обновление метрик каждую секунду
-   - Отображение трека на карте
-   - Доступны кнопки "Пауза" и "Стоп"
+2. **RUNNING** - workout is active
+   - Real-time GPS tracking
+   - Metrics update every second
+   - Track display on map
+   - "Pause" and "Stop" buttons available
 
-3. **PAUSED** - тренировка на паузе
-   - Таймер останавливается
-   - GPS-трекинг приостанавливается (точки не добавляются к треку)
-   - Время паузы не учитывается в общем времени
-   - Доступны кнопки "Возобновить" и "Стоп"
+3. **PAUSED** - workout on pause
+   - Timer stops
+   - GPS tracking is paused (points are not added to track)
+   - Pause time is not counted in total time
+   - "Resume" and "Stop" buttons available
 
-4. **STOPPED** - тренировка остановлена
-   - Все данные сохраняются в базу данных
-   - Тренировка доступна в истории
-   - Можно экспортировать / импортировать (JSON, GPX, CSV)
+4. **STOPPED** - workout stopped
+   - All data is saved to database
+   - Workout is available in history
+   - Can be exported / imported (JSON, GPX, CSV)
 
-### Фоновый сервис
+### Background Service
 
-`WorkoutTrackingService` обеспечивает непрерывный трекинг:
+`WorkoutTrackingService` provides continuous tracking:
 
-- **Foreground Service** - работает с постоянным уведомлением
-- **Wake Lock** - предотвращает засыпание устройства во время тренировки
-- **Автоматическое продление Wake Lock** каждые 9 минут
-- **Независимость от UI** - продолжает работу при закрытии приложения
-- **Связь с ViewModel** через Binder и callback'и
+- **Foreground Service** - works with persistent notification
+- **Wake Lock** - prevents device sleep during workout
+- **Automatic Wake Lock renewal** every 9 minutes
+- **UI independence** - continues working when app is closed
+- **Connection with ViewModel** through Binder and callbacks
 
-### Работа с картой
+### Map Operations
 
-#### Автоматическое центрирование
+#### Automatic Centering
 
-- Карта автоматически центрируется на текущем местоположении
-- Автоцентрирование происходит через 2 секунды после завершения взаимодействия пользователя
-- При пользовательском взаимодействии (прокрутка, масштабирование) автоцентрирование отключается
-- Кнопка центрирования появляется при смещении карты
+- Map automatically centers on current location
+- Auto-centering occurs 2 seconds after user interaction ends
+- When user interacts (scroll, zoom) auto-centering is disabled
+- Centering button appears when map is shifted
 
-#### Ориентация карты
+#### Map Orientation
 
-- Карта автоматически поворачивается по направлению движения
-- Используется bearing (азимут) из GPS-данных
-- Ориентация обновляется при каждом обновлении местоположения
+- Map automatically rotates based on movement direction
+- Uses bearing (azimuth) from GPS data
+- Orientation updates on each location update
 
-### Сохранение данных
+### Data Storage
 
-#### Структура данных тренировки
+#### Workout Data Structure
 
 ```kotlin
 Workout {
     id: Long
     date: Date
-    distance: Float (км)
-    duration: Long (мс)
-    avgPace: Float (мин/км)
+    distance: Float (km)
+    duration: Long (ms)
+    avgPace: Float (min/km)
     calories: Int?
     notes: String?
     type: WorkoutType
-    trackData: String? (JSON с TrackPoint[])
+    trackData: String? (JSON with TrackPoint[])
     isFavorite: Boolean
 }
 ```
 
 #### TrackPoint
 
-Каждая точка трека содержит:
-- Широта и долгота
-- Временная метка
-- Точность GPS
-- Скорость
-- Высота (если доступна)
-- Признак разрыва GPS (`after_gap`) — опционально в старых бэкапах
-- Источник точки (`source`) — по умолчанию GPS
+Each track point contains:
+- Latitude and longitude
+- Timestamp
+- GPS accuracy
+- Speed
+- Altitude (if available)
+- GPS gap flag (`after_gap`) — optional in older backups
+- Point source (`source`) — defaults to GPS
 
-#### Экспорт и импорт
+#### Export and import
 
-- **JSON backup** (`formatVersion = 1`): полный снимок тренировок для миграции между установками / пакетами
-  - Совместим с экспортом из `com.example.runner` (ветка `feature/export-all-workouts-example`)
-  - При импорте legacy-треки без `after_gap`/`source` нормализуются
-- **GPX**: стандартный формат для фитнес-приложений (одна тренировка или ZIP всех с треком); пульс и каденс по точкам — в расширении TrackPointExtension
-  - Открывается в других беговых приложениях и сервисах
-- **CSV**: статистика / список тренировок для таблиц
+- **JSON backup** (`formatVersion = 1`): full snapshot for migrating between installs / package IDs
+  - Compatible with exports from `com.example.runner` (`feature/export-all-workouts-example`)
+  - Legacy tracks without `after_gap`/`source` are normalized on import
+- **GPX**: standard fitness format (single workout or ZIP of all tracks); per-point heart rate and cadence in the TrackPointExtension
+  - Opens in other running apps and services
+- **CSV**: statistics / workout list for spreadsheets
 
-## 🛠️ Технологии
+## 🛠️ Technologies
 
-- **Язык**: Kotlin
-- **Минимальная версия Android**: 8.0 (API 26)
-- **Целевая версия Android**: 16 (API 36)
-- **Архитектура**: MVVM (Model-View-ViewModel)
-- **База данных**: Room Database 2.7 + Room Gradle Plugin, кодоген через **KSP**
-- **Карты**: OSMDroid (OpenStreetMap)
-- **Локация**: платформенный `LocationManager` (только GPS, без Google Play Services)
-- **Асинхронность**: Kotlin Coroutines
-- **Навигация**: Android Navigation Component
+- **Language**: Kotlin
+- **Minimum Android version**: 8.0 (API 26)
+- **Target Android version**: 16 (API 36)
+- **Architecture**: MVVM (Model-View-ViewModel)
+- **Database**: Room Database 2.7 + Room Gradle Plugin, codegen via **KSP**
+- **Maps**: OSMDroid (OpenStreetMap)
+- **Location**: platform `LocationManager` (GPS only, no Google Play Services)
+- **Asynchrony**: Kotlin Coroutines
+- **Navigation**: Android Navigation Component
 - **UI**: Material Design Components, ViewBinding
 
-## 📦 Зависимости
+## 📦 Dependencies
 
-Основные библиотеки:
-- `androidx.room:room-*:2.7.0` - база данных (compiler через KSP)
-- `com.google.devtools.ksp` / Kotlin 2.0.21 - аннотации Room
-- `org.osmdroid:osmdroid-android:6.1.18` - карты
-- `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3` - корутины
-- `com.google.code.gson:gson:2.10.1` - JSON сериализация
-- `androidx.documentfile:documentfile` - импорт из папки (SAF)
+Main libraries:
+- `androidx.room:room-*:2.7.0` - database (compiler via KSP)
+- `com.google.devtools.ksp` / Kotlin 2.0.21 - Room annotations
+- `org.osmdroid:osmdroid-android:6.1.18` - maps
+- `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3` - coroutines
+- `com.google.code.gson:gson:2.10.1` - JSON serialization
+- `androidx.documentfile:documentfile` - folder import (SAF)
 
-## 🚀 Установка
+## 🚀 Installation
 
-### Требования
-- Android Studio Hedgehog или новее
-- JDK 17 или выше
+### Requirements
+- Android Studio Hedgehog or newer
+- JDK 17 or higher
 - Android SDK 26+
 - Gradle 9.3+
 
-### Шаги установки
+### Installation Steps
 
-1. Клонируйте репозиторий:
+1. Clone the repository:
 ```bash
 git clone https://github.com/drrhaos/runner.git
 cd runner
 ```
 
-2. Откройте проект в Android Studio
+2. Open the project in Android Studio
 
-3. Синхронизируйте Gradle зависимости
+3. Sync Gradle dependencies
 
-4. Подключите Android устройство или запустите эмулятор
+4. Connect an Android device or start an emulator
 
-5. Запустите приложение (Shift+F10 или кнопка Run)
+5. Run the app (Shift+F10 or Run button)
 
-## 📱 Использование
+## 📱 Usage
 
-### Первый запуск
-1. При первом запуске приложение запросит разрешения:
-   - Доступ к местоположению (обязательно)
-   - Разрешение на уведомления (для уведомления о тренировке)
-   - При первом старте тренировки (Android 10+) — один раз: физическая активность (шаги для дистанции при потере GPS; можно отказаться)
+### First Launch
+1. On first launch, the app will request permissions:
+   - Location access (required)
+   - Notification permission (for the workout notification)
+   - At the first workout start (Android 10+), once: physical activity (steps for distance when GPS is lost; optional)
 
-2. Заполните настройки профиля:
-   - Вес, рост, возраст, пол
-   - Это необходимо для расчета калорий
+2. Fill in profile settings:
+   - Weight, height, age, gender
+   - This is necessary for calorie calculation
 
-### Начало тренировки
-1. Откройте раздел **"Начать тренировку"** из бокового меню
-2. Дождитесь GPS-сигнала (компактный индикатор в углу карты)
-3. Выберите **режим**: лёгкий бег, тренировку по плану (если есть на сегодня) или базовую тренировку
-4. Нажмите кнопку **"Старт"** — начнётся обратный отсчёт
-5. После окончания отсчёта тренировка стартует автоматически
-6. Во время тренировки вы можете:
-   - Просматривать карту с маршрутом (в тёмной теме — тёмная подложка)
-   - Следить за шкалой интервалов, если выбран план/базовая тренировка
-   - Видеть текущие метрики
-   - Развернуть панель для детальной статистики
-   - Поставить тренировку на паузу
-   - Остановить тренировку (удерживайте кнопку 3 секунды)
+### Starting a Workout
+1. Open **"Start Workout"** section from the side menu
+2. Wait for a GPS signal (compact indicator in the map corner)
+3. Select a **mode**: easy run, today’s plan workout (if any), or a base template
+4. Press the **"Start"** button — the countdown will begin
+5. After the countdown finishes, the workout starts automatically
+6. During the workout you can:
+   - View the map with route (dark basemap in dark theme)
+   - Follow the interval scale when a plan/base workout is selected
+   - See current metrics
+   - Expand panel for detailed statistics
+   - Pause the workout
+   - Stop the workout (hold button for 3 seconds)
 
-### Просмотр тренировок
-1. Откройте раздел **"Мои тренировки"**
-2. При необходимости отфильтруйте **Избранное**
-3. Выберите тренировку для просмотра деталей (карта, графики)
-4. С экрана деталей: GPX, шаринг, редактирование, избранное
-5. Через **+** на списке: импорт / экспорт всех тренировок (JSON или GPX ZIP)
+### Viewing Workouts
+1. Open **"My Workouts"**
+2. Optionally filter **Favorites**
+3. Select a workout for details (map, charts)
+4. From the detail screen: GPX, share, edit, favorite
+5. Via **+** on the list: import / export all workouts (JSON or GPX ZIP)
 
-### Миграция со старого `com.example.runner`
-1. В старой сборке экспортируйте JSON backup (или GPX-файлы)
-2. Установите `com.runner.academy`
-3. **Мои тренировки → + → Импорт** и выберите JSON, файлы (GPX / TCX / FIT / ZIP) или папку
+### Migrating from old `com.example.runner`
+1. In the old build, export a JSON backup (or GPX files)
+2. Install `com.runner.academy`
+3. **My Workouts → + → Import** and pick the JSON file, files (GPX / TCX / FIT / ZIP) or a folder
 
-### Настройки
-1. Откройте раздел **"Настройки"** из бокового меню
-2. Настройте параметры профиля
-3. Выберите предпочтения приложения
+### Settings
+1. Open **"Settings"** section from the side menu
+2. Configure profile parameters
+3. Select app preferences
 
-## 🗂️ Структура проекта
+## 🗂️ Project Structure
 
 ```
 app/src/main/
 ├── java/com/runner/academy/
-│   ├── data/                    # Модели данных и Room DAO
-│   │   ├── Workout.kt           # Модель тренировки (+ isFavorite)
-│   │   ├── TrackPoint.kt        # Точка трека / TrackData
-│   │   ├── WorkoutDao.kt        # DAO для работы с БД
+│   ├── data/                    # Data models and Room DAO
+│   │   ├── Workout.kt           # Workout model (+ isFavorite)
+│   │   ├── TrackPoint.kt        # Track point / TrackData
+│   │   ├── WorkoutDao.kt        # DAO for database operations
 │   │   ├── WorkoutRepository.kt
-│   │   └── WorkoutDatabase.kt   # База данных Room
+│   │   └── WorkoutDatabase.kt   # Room database
 │   ├── ui/
-│   │   ├── tracking/            # Экран трекинга
-│   │   ├── workout/             # Список / детали / добавление / редактирование
-│   │   ├── trainingplan/        # Базовые тренировки и планы
-│   │   ├── statistics/          # Статистика
-│   │   └── settings/            # Настройки
+│   │   ├── tracking/            # Tracking screen
+│   │   ├── workout/             # List / detail / add / edit
+│   │   ├── trainingplan/        # Base workouts and plans
+│   │   ├── statistics/          # Statistics
+│   │   └── settings/            # Settings
 │   ├── service/
-│   │   └── WorkoutTrackingService.kt  # Фоновый сервис
-│   └── util/                    # Утилиты
-│       ├── GpxExporter.kt           # Экспорт GPX (одна тренировка)
-│       ├── GpxImporter.kt           # Импорт GPX
-│       ├── TcxImporter.kt           # Импорт TCX
-│       ├── ImportFormat.kt          # Формат файла по первым байтам
-│       ├── TrackFileImport.kt       # GPX / TCX / FIT в тренировку
-│       ├── fit/                     # Импорт FIT: FitDecoder (протокол), FitImporter (тренировка)
-│       ├── WorkoutGpxBulkExporter.kt # ZIP всех GPX
+│   │   └── WorkoutTrackingService.kt  # Background service
+│   └── util/                    # Utilities
+│       ├── GpxExporter.kt           # GPX export (single workout)
+│       ├── GpxImporter.kt           # GPX import
+│       ├── TcxImporter.kt           # TCX import
+│       ├── ImportFormat.kt          # File format by its first bytes
+│       ├── TrackFileImport.kt       # GPX / TCX / FIT into a workout
+│       ├── fit/                     # FIT import: FitDecoder (protocol), FitImporter (workout)
+│       ├── WorkoutGpxBulkExporter.kt # ZIP of all GPX
 │       ├── WorkoutBackupFormat.kt   # JSON backup import/export
-│       ├── TrainingPlanBackupFormat.kt # JSON планов и шаблонов
-│       ├── TrackDataJson.kt         # Безопасный разбор трека (legacy)
-│       ├── CsvExporter.kt           # Экспорт CSV
-│       ├── GpsFilter.kt             # Фильтрация GPS точек
-│       ├── OsmMapTiles.kt           # Светлая/тёмная подложка карты
-│       ├── OsmMapConfig.kt          # User-Agent и кэш OSM
-│       └── FormatUtils.kt           # Форматирование данных
+│       ├── TrainingPlanBackupFormat.kt # Plans + templates JSON
+│       ├── TrackDataJson.kt         # Safe track parse (legacy)
+│       ├── CsvExporter.kt           # CSV export
+│       ├── GpsFilter.kt             # GPS point filtering
+│       ├── OsmMapTiles.kt           # Light/dark map basemap
+│       ├── OsmMapConfig.kt          # OSM User-Agent and cache
+│       └── FormatUtils.kt           # Data formatting
 ├── res/
-│   ├── layout/                  # XML макеты
-│   ├── drawable/                # Иконки и графические ресурсы
-│   ├── values/                  # Строки, цвета, размеры
-│   └── navigation/              # Навигационные графы
+│   ├── layout/                  # XML layouts
+│   ├── drawable/                # Icons and graphic resources
+│   ├── values/                  # Strings, colors, dimensions
+│   └── navigation/              # Navigation graphs
 └── AndroidManifest.xml
 ```
 
-## 🔧 Разрешения
+## 🔧 Permissions
 
-Приложение запрашивает только необходимые разрешения:
-- `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` — GPS-трекинг
-- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` — сервис трекинга; продолжает запись при выключенном экране, поэтому **фоновое местоположение (`ACCESS_BACKGROUND_LOCATION`) не требуется**
-- `POST_NOTIFICATIONS` — уведомление о тренировке
-- `ACTIVITY_RECOGNITION` — датчик шагов и каденс, для дистанции при потере GPS; спрашивается один раз при первом старте (Android 10+), включить или выключить можно в настройках
-- `WAKE_LOCK` — стабильная запись во время тренировки
-- `INTERNET`, `ACCESS_NETWORK_STATE` — загрузка карт OpenStreetMap
+The app requests only the permissions it needs:
+- `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` — GPS tracking
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` — tracking service; keeps recording with the screen off, so **background location (`ACCESS_BACKGROUND_LOCATION`) is not required**
+- `POST_NOTIFICATIONS` — workout notification
+- `ACTIVITY_RECOGNITION` — step sensor and cadence, for distance when GPS is lost; asked once at the first workout (Android 10+), can be turned on or off in Settings
+- `WAKE_LOCK` — stable recording during a workout
+- `INTERNET`, `ACCESS_NETWORK_STATE` — OpenStreetMap tiles
 
-Приложение не запрашивает исключение из оптимизации батареи: вместо этого один раз показывается подсказка со ссылкой на системные настройки.
+The app does not request a battery-optimization exemption; instead it shows a one-time hint linking to the system settings.
 
-## 🧪 Тестирование
+## 🧪 Testing
 
-Проект включает unit-тесты и инструментальные тесты:
-- Unit-тесты для ViewModel и утилит
-- Инструментальные тесты для UI компонентов
-- Покрытие кода отслеживается через JaCoCo
+The project includes unit tests and instrumental tests:
+- Unit tests for ViewModel and utilities
+- Instrumental tests for UI components
+- Code coverage tracked through JaCoCo
 
-Запуск тестов:
+Run tests:
 ```bash
-./gradlew test              # Unit-тесты
-./gradlew connectedAndroidTest  # Инструментальные тесты
-./gradlew jacocoTestReport   # Отчет о покрытии
+./gradlew test              # Unit tests
+./gradlew connectedAndroidTest  # Instrumental tests
+./gradlew jacocoTestReport   # Coverage report
 ```
 
-## 📄 Лицензия
+## 📄 License
 
-Проект распространяется под лицензией [MIT](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
 
-Сторонние компоненты:
-- библиотеки (AndroidX, Material Components, osmdroid, MPAndroidChart, Gson и др.) — Apache 2.0; полный список с текстами лицензий: **Настройки → О приложении → Лицензии открытого ПО** (собирается при сборке плагином AboutLibraries, дополнения — в `config/aboutlibraries`);
-- иконки интерфейса — [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0), источник указан в каждом файле `res/drawable`;
-- картографические данные — © участники [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0;
-- иконка приложения создана авторами проекта с помощью ИИ.
+Third-party components:
+- libraries (AndroidX, Material Components, osmdroid, MPAndroidChart, Gson and others) — Apache 2.0; the full list with license texts is in **Settings → About → Open-source licenses** (generated at build time by the AboutLibraries plugin, additions in `config/aboutlibraries`);
+- UI icons — [Material Icons](https://github.com/google/material-design-icons) (Apache 2.0), the source is noted in each `res/drawable` file;
+- map data — © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0;
+- the app icon was made by the project authors with AI tools.
 
-Дополнительно см. [Политику конфиденциальности](PRIVACY.md) и [руководство для контрибьюторов](CONTRIBUTING.md).
+See also [Privacy Policy](PRIVACY.md) and [Contributing Guide](CONTRIBUTING.md).
 
-## 👥 Авторы
+## 👥 Authors
 
 - [DrHaos](https://github.com/drrhaos)
 - [john-krasinski](https://github.com/john-krasinski)
 
-## 🤝 Вклад в проект
+## 🤝 Contributing
 
-Вклад в проект приветствуется! Подробности — в [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
-Кратко:
-1. Создайте форк проекта
-2. Создайте ветку для новой функции (`git checkout -b feature/AmazingFeature`)
-3. Зафиксируйте изменения (`git commit -m 'Add some AmazingFeature'`)
-4. Отправьте в ветку (`git push origin feature/AmazingFeature`)
-5. Откройте Pull Request
+Quick start:
+1. Fork the project
+2. Create a branch for a new feature (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+## 🌍 Translations
+
+Runner speaks **English** and **Russian** so far, and we would love it to speak yours. Translating
+needs no Android knowledge: it is one text file of app strings. Partial translations are welcome —
+anything not yet translated shows in English.
+
+See [Translating Runner](CONTRIBUTING.md#translating-runner) and the
+[translation issue](https://github.com/drrhaos/runner/issues?q=is%3Aissue+is%3Aopen+label%3Atranslation).
 
 ## 📝 Changelog
 
-Полная история версий (по git-тегам): [CHANGELOG.md](CHANGELOG.md) · [English](CHANGELOG_EN.md).
+Full version history (aligned with git tags): [CHANGELOG_EN.md](CHANGELOG_EN.md) · [Русский](CHANGELOG.md).
 
-Актуальный релиз: **`v.0.0.7`**.
+Current release: **`v.0.0.7`**.
 
-## 🐛 Известные проблемы
+## 🐛 Known Issues
 
-- При смене `applicationId` (`com.example.runner` / `com.drrhaos.runner` → `com.runner.academy`) данные не переносятся автоматически — используйте **экспорт JSON/GPX** в старой сборке и **импорт** в новой
+- Changing `applicationId` (`com.example.runner` / `com.drrhaos.runner` → `com.runner.academy`) does not migrate data automatically — use **JSON/GPX export** on the old build and **import** on the new one
 
-## 🔮 Планы на будущее
+## 🔮 Future Plans
 
-Подробный план развития — [docs/ROADMAP.md](docs/ROADMAP.md).
+Detailed roadmap (in Russian): [docs/ROADMAP.md](docs/ROADMAP.md).
 
-- [ ] Интеграция с фитнес-браслетами
-- [ ] Социальные функции (делиться тренировками)
-- [x] Планы тренировок и базовые интервальные шаблоны
-- [x] Анализ прогресса с графиками
-- [x] Голосовые подсказки во время тренировки
-- [x] Импорт тренировок (JSON backup, GPX, TCX, FIT)
+- [ ] Fitness tracker integration
+- [ ] Social features (share workouts)
+- [x] Training plans and base interval templates
+- [x] Progress analysis with charts
+- [x] Voice prompts during workout
+- [x] Workout import (JSON backup, GPX, TCX, FIT)
 
-## 📞 Поддержка
+## 📞 Support
 
-Если у вас возникли вопросы или проблемы, создайте issue в репозитории проекта.
+If you have questions or issues, create an issue in the project repository.
 
 ---
 
-**Приятных тренировок! 🏃‍♂️💨**
+**Happy running! 🏃‍♂️💨**
 
