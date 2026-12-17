@@ -82,14 +82,14 @@ object FormatUtils {
             if (context != null) {
                 context.getString(R.string.kilometers_per_hour_float, speedKmh)
             } else {
-                String.format("%.1f км/ч", speedKmh)
+                String.format("%.1f km/h", speedKmh)
             }
         } else {
             val speedMph = speedKmh * KPH_TO_MPH_COEF
             if (context != null) {
                 context.getString(R.string.miles_per_hour_float, speedMph)
             } else {
-                String.format("%.1f миль/ч", speedMph)
+                String.format("%.1f mi/h", speedMph)
             }
         }
     }
@@ -98,13 +98,13 @@ object FormatUtils {
      * Форматирует темп в минутах на километр
      */
     fun formatPace(paceMinutesPerKm: Float, context: Context? = null): String {
-        if (paceMinutesPerKm <= 0) return context?.getString(R.string.statistics_pace_placeholder) ?: "--:-- /км"
+        if (paceMinutesPerKm <= 0) return context?.getString(R.string.statistics_pace_placeholder) ?: "--:-- /km"
         
         val paceStr = SpeedPaceCalculator.formatPaceMmSs(paceMinutesPerKm)
         return if (context != null) {
             context.getString(R.string.statistics_pace_placeholder).replace("--:--", paceStr)
         } else {
-            "$paceStr /км"
+            "$paceStr /km"
         }
     }
 
@@ -134,7 +134,7 @@ object FormatUtils {
         return if (context != null) {
             String.format("%.2f %s", distanceKm, context.getString(R.string.unit_km))
         } else {
-            String.format("%.2f км", distanceKm)
+            String.format("%.2f km", distanceKm)
         }
     }
 
@@ -198,13 +198,13 @@ object FormatUtils {
     }
     
     /**
-     * Форматирует калории: "300 ккал"
+     * Форматирует калории: "300 kcal"
      */
     fun formatCalories(calories: Int, context: Context? = null): String {
         return if (context != null) {
             context.getString(R.string.workout_details_calories_value, calories)
         } else {
-            "$calories ккал"
+            "$calories kcal"
         }
     }
     

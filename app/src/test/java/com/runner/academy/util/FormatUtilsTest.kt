@@ -59,8 +59,8 @@ class FormatUtilsTest {
         val result2 = FormatUtils.formatSpeed(speed2)
 
         // Then
-        assertTrue(result1.contains("км/ч"))
-        assertTrue(result2.contains("км/ч"))
+        assertTrue(result1.contains("km/h"))
+        assertTrue(result2.contains("km/h"))
     }
 
     @Test
@@ -74,8 +74,8 @@ class FormatUtilsTest {
         val result2 = FormatUtils.formatPace(pace2)
 
         // Then
-        assertTrue(result1.contains("/км"))
-        assertTrue(result2.contains("/км"))
+        assertTrue(result1.contains("/km"))
+        assertTrue(result2.contains("/km"))
     }
 
     @Test
@@ -91,9 +91,9 @@ class FormatUtilsTest {
         val result3 = FormatUtils.formatDistance(distance3)
 
         // Then
-        assertEquals("5.50 км", result1)
-        assertEquals("0.00 км", result2)
-        assertEquals("1000.00 км", result3)
+        assertEquals("5.50 km", result1)
+        assertEquals("0.00 km", result2)
+        assertEquals("1000.00 km", result3)
     }
 
     @Test
@@ -109,9 +109,9 @@ class FormatUtilsTest {
         val result3 = FormatUtils.formatCalories(calories3)
 
         // Then
-        assertEquals("300 ккал", result1)
-        assertEquals("0 ккал", result2)
-        assertEquals("1500 ккал", result3)
+        assertEquals("300 kcal", result1)
+        assertEquals("0 kcal", result2)
+        assertEquals("1500 kcal", result3)
     }
 
     @Test
@@ -195,7 +195,7 @@ class FormatUtilsTest {
         val result = FormatUtils.formatSpeed(speed)
 
         // Then
-        assertTrue(result.contains("км/ч"))
+        assertTrue(result.contains("km/h"))
     }
 
     @Test
@@ -207,7 +207,7 @@ class FormatUtilsTest {
         val result = FormatUtils.formatPace(pace)
 
         // Then
-        assertEquals("60:00 /км", result)
+        assertEquals("60:00 /km", result)
     }
 
     @Test
@@ -219,7 +219,7 @@ class FormatUtilsTest {
         val result = FormatUtils.formatDistance(distance)
 
         // Then
-        assertEquals("0.00 км", result)
+        assertEquals("0.00 km", result)
     }
 
     @Test
@@ -231,7 +231,7 @@ class FormatUtilsTest {
         val result = FormatUtils.formatCalories(calories)
 
         // Then
-        assertEquals("123 ккал", result)
+        assertEquals("123 kcal", result)
     }
 
     @Test

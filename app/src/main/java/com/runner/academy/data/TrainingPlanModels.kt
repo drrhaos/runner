@@ -8,6 +8,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.runner.academy.R
+import com.runner.academy.util.AppLanguage
 import java.util.Locale
 
 /** Kind of interval inside a base workout template. */
@@ -41,7 +42,7 @@ fun SegmentKind.isDefaultTitle(context: Context, title: String): Boolean {
     val resId = titleRes()
     val current = context.getString(resId)
     if (trimmed.equals(current, ignoreCase = true)) return true
-    return knownAppLocales().any { locale ->
+    return AppLanguage.supportedLocales.any { locale ->
         trimmed.equals(context.stringInLocale(locale, resId), ignoreCase = true)
     }
 }
@@ -50,11 +51,6 @@ fun SegmentKind.isDefaultTitle(context: Context, title: String): Boolean {
 fun WorkoutTemplateSegment.localizedTitle(context: Context): String {
     return if (kind.isDefaultTitle(context, title)) kind.displayName(context) else title
 }
-
-private fun knownAppLocales(): List<Locale> = listOf(
-    Locale.ENGLISH,
-    Locale.forLanguageTag("ru")
-)
 
 private fun Context.stringInLocale(locale: Locale, @StringRes resId: Int): String {
     val config = Configuration(resources.configuration)

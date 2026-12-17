@@ -1,8 +1,7 @@
 package com.runner.academy
 
 import android.app.Application
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
+import com.runner.academy.util.AppLanguage
 import com.runner.academy.util.OsmMapConfig
 import com.runner.academy.util.ThemeUtils
 
@@ -24,8 +23,7 @@ class RunnerApplication : Application() {
         OsmMapConfig.apply(this)
 
         val userPreferences = container.userPreferences
-        val localeList = LocaleListCompat.forLanguageTags(userPreferences.appLanguage)
-        AppCompatDelegate.setApplicationLocales(localeList)
+        AppLanguage.migrateLegacy(userPreferences)
         ThemeUtils.applyTheme(userPreferences.themeMode)
 
         // Rows migrated or imported without derived metrics; continues an interrupted pass

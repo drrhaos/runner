@@ -1,8 +1,6 @@
 package com.runner.academy.ui.settings
 
 import android.content.Context
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -11,6 +9,7 @@ import com.runner.academy.sensor.PairedSensor
 import com.runner.academy.sensor.SensorStatus
 import com.runner.academy.sensor.SensorType
 import com.runner.academy.ui.devices.DevicesSummary
+import com.runner.academy.util.AppLanguage
 import com.runner.academy.util.HrMax
 import com.runner.academy.util.StepTrackingAccess
 import com.runner.academy.util.ThemeUtils
@@ -48,7 +47,8 @@ data class SettingsState(
     val hasStepSensor: Boolean = true,
     val autoPause: Boolean = false,
     val themeMode: String = ThemeUtils.THEME_SYSTEM,
-    val appLanguage: String = "en",
+    /** A tag from [AppLanguage.supported], or [AppLanguage.SYSTEM]. */
+    val appLanguage: String = AppLanguage.SYSTEM,
     val isFirstLaunch: Boolean = true,
     val startCountdownSeconds: Int = 5,
     /** What the zones are built on; null: they are off. */
@@ -104,7 +104,7 @@ class SettingsViewModel(
                 hasStepSensor = StepTrackingAccess.hasStepSensor(context),
                 autoPause = userPreferences.autoPause,
                 themeMode = userPreferences.themeMode,
-                appLanguage = userPreferences.appLanguage,
+                appLanguage = AppLanguage.current(),
                 isFirstLaunch = userPreferences.isFirstLaunch,
                 startCountdownSeconds = userPreferences.startCountdownSeconds
             ).withHrMax()
@@ -238,10 +238,8 @@ class SettingsViewModel(
     }
 
     fun updateAppLanguage(language: String) {
-        userPreferences.appLanguage = language
         _settingsState.value = _settingsState.value.copy(appLanguage = language)
-        val localeList = LocaleListCompat.forLanguageTags(language)
-        AppCompatDelegate.setApplicationLocales(localeList)
+        AppLanguage.set(language)
     }
 
     fun markFirstLaunchCompleted() {
@@ -271,9 +269,9 @@ class SettingsViewModel(
         return listOf(ThemeUtils.THEME_SYSTEM, ThemeUtils.THEME_LIGHT, ThemeUtils.THEME_DARK)
     }
 
-    fun getLanguageOptions(): List<String> {
-        return listOf("en", "ru")
-    }
+    /** "As in the system", then the app's languages by their own names. */
+    fun getLanguageOptions(): List<String> =
+        listOf(AppLanguage.SYSTEM) + AppLanguage.supported.sortedBy { AppLanguage.nativeName(it).lowercase() }
 
     fun getUnitSystemDisplayName(unitSystem: String): String {
         return when (unitSystem) {
@@ -292,10 +290,10 @@ class SettingsViewModel(
     }
 
     fun getLanguageDisplayName(language: String): String {
-        return when (language) {
-            "en" -> context.getString(R.string.settings_language_en)
-            "ru" -> context.getString(R.string.settings_language_ru)
-            else -> language
+        return if (language == AppLanguage.SYSTEM) {
+            context.getString(R.string.settings_language_system)
+        } else {
+            AppLanguage.nativeName(language)
         }
     }
 

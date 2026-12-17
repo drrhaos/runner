@@ -90,6 +90,36 @@ For CI releases, configure these repository secrets:
 - Prefer string resources over hardcoded UI text
 - Match the MVVM structure: UI in fragments, logic in ViewModels, persistence in `data/`
 
+## Translating Runner
+
+English is the base language; every other language is a copy of its strings. No Android Studio or
+build is needed — a text editor and a GitHub account are enough.
+
+1. Say in the [translation issue](https://github.com/drrhaos/runner/issues?q=is%3Aissue+is%3Aopen+label%3Atranslation)
+   which language you take, so two people don't translate the same one.
+2. Copy `app/src/main/res/values/strings.xml` to `app/src/main/res/values-<code>/strings.xml`,
+   where `<code>` is the two-letter language code: `values-de`, `values-es`, `values-fr`. For a
+   regional variant add `-r` and the region: `values-pt-rBR`.
+3. Translate the text between the tags; keep the `name="…"` attributes as they are. Leave out
+   (or delete) every string marked `translatable="false"`.
+4. Keep the placeholders and markup: `%1$s`, `%d`, `%.1f` stand for values the app fills in,
+   `\n` is a line break, `\'` an apostrophe, and `&lt;` `&amp;` stand for `<` and `&`.
+5. `<plurals>` hold the forms of a word by count. Give the forms your language uses (`one`,
+   `few`, `many`, `other` …); the English file has only `one` and `other`, the Russian one shows
+   a language with more.
+6. Many strings are spoken during a run by the phone's speech engine (`voice_…`): write them the
+   way they should sound, short and plain.
+7. Optionally translate `app/src/debug/res/values/strings.xml` the same way (debug builds only).
+8. Open a pull request. A partial translation is fine: the strings you leave out show in
+   English, and anyone can finish them later.
+
+The new language appears by itself in Settings → Language and, on Android 13 and newer, in the
+system's per-app language settings — no code changes are needed. To check your file builds, run
+`./gradlew :app:lintDebug` or just let CI do it on the pull request.
+
+To fix a string in an existing translation, edit it in that language's `values-<code>/strings.xml`
+and open a pull request, or tell us in an issue.
+
 ## Reporting issues
 
 Use GitHub Issues for bugs and feature requests. Include Android version, device model, and steps to reproduce when reporting bugs.
