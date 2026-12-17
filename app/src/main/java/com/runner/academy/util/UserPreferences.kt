@@ -58,7 +58,6 @@ class UserPreferences(
         private const val DEFAULT_AUTO_PAUSE = false
         private const val DEFAULT_FIRST_LAUNCH = true
         private val DEFAULT_THEME_MODE = ThemeUtils.THEME_SYSTEM
-        private const val DEFAULT_APP_LANGUAGE = "en"
         private const val DEFAULT_START_COUNTDOWN = 5
     }
     
@@ -164,11 +163,14 @@ class UserPreferences(
         set(value) = prefs.edit().putBoolean(KEY_FIRST_LAUNCH, value).apply()
 
     /**
-     * Язык приложения (en/ru)
+     * The language chosen by an older version (see [AppLanguage.migrateLegacy]), removed once
+     * read; null when there was none.
      */
-    var appLanguage: String
-        get() = prefs.getString(KEY_APP_LANGUAGE, DEFAULT_APP_LANGUAGE) ?: DEFAULT_APP_LANGUAGE
-        set(value) = prefs.edit().putString(KEY_APP_LANGUAGE, value).apply()
+    fun takeLegacyAppLanguage(): String? {
+        val language = prefs.getString(KEY_APP_LANGUAGE, null) ?: return null
+        prefs.edit().remove(KEY_APP_LANGUAGE).apply()
+        return language
+    }
 
     /**
      * Записывать диагностику GPS (сырые точки, спутники) в файл тренировки. По умолчанию выключено;
