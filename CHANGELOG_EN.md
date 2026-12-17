@@ -6,7 +6,7 @@ Change history for Runner. Version numbers match git tags `v.X.Y.Z` (release `ve
 
 Current release: **`v.0.1.7`**.
 
-## Unreleased
+## 0.1.8a2 — `v.0.1.8a2`
 
 - The app follows the system language by default; Settings → Language has "As in the system" and lists each language by its own name. On Android 13 and newer the app's language can also be chosen in the system settings. A language picked earlier is kept
 - A shared workout's pace is in the app's language
