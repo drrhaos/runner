@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_simulated_sensor">模拟传感器</string>
+    <string name="debug_simulated_sensor_hint">替代真实蓝牙：模拟一台含心率（120–170 bpm、含 RR 间期）和步频传感器的设备，每 4 分钟模拟一次断连。重启应用后生效。</string>
+    <string name="debug_simulated_sensor_name">模拟传感器</string>
+    <string name="debug_peripheral">供另一台手机使用的传感器模拟器</string>
+    <string name="debug_peripheral_hint_short">本机可模拟蓝牙心率计和跑步传感器</string>
+    <string name="debug_peripheral_title">传感器模拟器</string>
+    <string name="debug_peripheral_hint">开启后本机将模拟为蓝牙传感器，可在另一台手机的本应用中配对连接。保持此页面打开期间将发送含 RR 间期的心率、步频及电量数据。每次重新启动模拟器后，蓝牙地址可能变化，请重新配对。</string>
+    <string name="debug_peripheral_steady">稳定跑</string>
+    <string name="debug_peripheral_one_foot">单脚计步（步频减半）</string>
+    <string name="debug_peripheral_no_contact">每分钟脱离皮肤接触 15 秒</string>
+    <string name="debug_peripheral_dropouts">信号断续：每分钟断连 20 秒</string>
+    <string name="debug_peripheral_heart_rate_only">仅广播心率</string>
+    <string name="debug_peripheral_foot_pod_only">仅模拟跑步传感器</string>
+    <string name="debug_peripheral_start">启动</string>
+    <string name="debug_peripheral_stop">停止</string>
+    <string name="debug_peripheral_stopped">已停止</string>
+    <string name="debug_peripheral_running">%1$s，已连接 %2$d 台设备</string>
+    <string name="debug_peripheral_advertising">正在广播</string>
+    <string name="debug_peripheral_offline">离线</string>
+    <string name="debug_peripheral_advertise_failed">蓝牙广播启动失败（错误码 %1$d）</string>
+    <string name="debug_peripheral_no_permission">需要授予“附近的设备”权限</string>
+    <string name="debug_peripheral_unavailable">蓝牙已关闭或不可用</string>
+    <string name="debug_peripheral_service_failed">系统拒绝注册 GATT 服务</string>
+</resources>
