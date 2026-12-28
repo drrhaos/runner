@@ -487,9 +487,9 @@ Quick start:
 
 ## 🌍 Translations
 
-Runner speaks **English** and **Russian** so far, and we would love it to speak yours. Translating
-needs no Android knowledge: it is one text file of app strings. Partial translations are welcome —
-anything not yet translated shows in English.
+Runner speaks **English**, **Russian** and **Simplified Chinese** so far, and we would love it to
+speak yours. Translating needs no Android knowledge: it is one text file of app strings. Partial
+translations are welcome — anything not yet translated shows in English.
 
 See [Translating Runner](CONTRIBUTING.md#translating-runner) and the
 [translation issue](https://github.com/drrhaos/runner/issues?q=is%3Aissue+is%3Aopen+label%3Atranslation).
