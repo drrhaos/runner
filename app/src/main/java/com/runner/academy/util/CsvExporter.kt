@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
  */
 object CsvExporter {
     
-    // UTF-8 BOM so Excel on Windows detects UTF-8 for localized CSV headers.
+    // UTF-8 BOM so spreadsheet apps detect UTF-8 for localized CSV headers.
     private const val UTF8_BOM = '\uFEFF'
 
     // Date and time are separate columns, as the header says
