@@ -1,8 +1,10 @@
 package com.runner.academy.util
 
 import androidx.test.core.app.ApplicationProvider
+import com.runner.academy.R
 import com.runner.academy.data.Workout
 import com.runner.academy.data.WorkoutType
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,8 +38,14 @@ class CsvExporterTest {
         avgCadence = avgCadence
     )
 
+    private val utf8BomBytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+
     private fun rows(vararg workouts: Workout): List<List<String>> =
-        CsvExporter.exportWorkoutsToCsv(workouts.toList(), context).trimEnd('\n').split('\n').map { it.split(',') }
+        CsvExporter.exportWorkoutsToCsv(workouts.toList(), context)
+            .removePrefix("\uFEFF")
+            .trimEnd('\n')
+            .split('\n')
+            .map { it.split(',') }
 
     @Test
     fun `the header names the release 3 columns and matches the rows`() {
@@ -58,11 +66,15 @@ class CsvExporterTest {
         assertEquals("n", row[11])
     }
 
-    private fun statistics(averageCadence: Float?) = CsvExporter.exportStatisticsToCsv(
+    private fun statistics(
+        averageCadence: Float?,
+        workoutsByType: Map<WorkoutType, Int> = emptyMap(),
+        distanceByType: Map<WorkoutType, Float> = emptyMap()
+    ) = CsvExporter.exportStatisticsToCsv(
         totalWorkouts = 2, totalDistance = 10f, totalDuration = 3_600_000L, totalCalories = 600,
         averagePace = 6f, averageDistance = 5f, averageDuration = 1_800_000L, bestPace = 5.5f,
-        longestDistance = 6f, longestDuration = 2_000_000L, workoutsByType = emptyMap(),
-        distanceByType = emptyMap(), averageCadence = averageCadence, context = context
+        longestDistance = 6f, longestDuration = 2_000_000L, workoutsByType = workoutsByType,
+        distanceByType = distanceByType, averageCadence = averageCadence, context = context
     )
 
     @Test
@@ -79,5 +91,55 @@ class CsvExporterTest {
         assertEquals(listOf("", "", ""), row.subList(8, 11))
         assertTrue(row[0].matches(Regex("""\d{4}-\d{2}-\d{2}""")))
         assertTrue(row[1].matches(Regex("""\d{2}:\d{2}""")))
+    }
+
+    @Test
+    fun `workouts csv starts with a single UTF-8 BOM for empty and non-empty lists`() {
+        val header = context.getString(R.string.csv_header)
+
+        val emptyCsv = CsvExporter.exportWorkoutsToCsv(emptyList(), context)
+        assertEquals("\uFEFF$header", emptyCsv)
+        assertArrayEquals(utf8BomBytes, emptyCsv.toByteArray(Charsets.UTF_8).copyOfRange(0, 3))
+
+        val nonEmptyCsv = CsvExporter.exportWorkoutsToCsv(listOf(workout(notes = "steady")), context)
+        assertTrue(nonEmptyCsv.startsWith("\uFEFF"))
+        assertEquals(1, nonEmptyCsv.count { it == '\uFEFF' })
+        assertTrue(nonEmptyCsv.removePrefix("\uFEFF").startsWith(header))
+    }
+
+    @Test
+    fun `statistics csv starts with a single UTF-8 BOM and keeps the type breakdown`() {
+        val header = context.getString(R.string.csv_statistics_header)
+        val breakdownHeader = context.getString(R.string.csv_breakdown_header)
+        val csv = statistics(
+            averageCadence = 168.4f,
+            workoutsByType = mapOf(WorkoutType.EASY_RUN to 2),
+            distanceByType = mapOf(WorkoutType.EASY_RUN to 10f)
+        )
+
+        assertTrue(csv.startsWith("\uFEFF$header"))
+        assertEquals(1, csv.count { it == '\uFEFF' })
+        assertArrayEquals(utf8BomBytes, csv.toByteArray(Charsets.UTF_8).copyOfRange(0, 3))
+        assertTrue(csv.contains(breakdownHeader))
+    }
+
+    @Test
+    @Config(sdk = [28], qualifiers = "zh-rCN")
+    fun `localized chinese csv headers follow a single UTF-8 BOM`() {
+        val workoutsCsv = CsvExporter.exportWorkoutsToCsv(emptyList(), context)
+        assertEquals("\uFEFF${context.getString(R.string.csv_header)}", workoutsCsv)
+        assertEquals(1, workoutsCsv.count { it == '\uFEFF' })
+        assertTrue(workoutsCsv.startsWith("\uFEFF日期,"))
+        assertArrayEquals(utf8BomBytes, workoutsCsv.toByteArray(Charsets.UTF_8).copyOfRange(0, 3))
+
+        val statsCsv = statistics(
+            averageCadence = 168.4f,
+            workoutsByType = mapOf(WorkoutType.EASY_RUN to 2),
+            distanceByType = mapOf(WorkoutType.EASY_RUN to 10f)
+        )
+        assertTrue(statsCsv.startsWith("\uFEFF${context.getString(R.string.csv_statistics_header)}"))
+        assertEquals(1, statsCsv.count { it == '\uFEFF' })
+        assertTrue(statsCsv.startsWith("\uFEFF训练数据统计\n"))
+        assertArrayEquals(utf8BomBytes, statsCsv.toByteArray(Charsets.UTF_8).copyOfRange(0, 3))
     }
 }

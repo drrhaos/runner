@@ -16,6 +16,9 @@ import kotlin.math.roundToInt
  */
 object CsvExporter {
     
+    // UTF-8 BOM so spreadsheet apps detect UTF-8 for localized CSV headers.
+    private const val UTF8_BOM = '\uFEFF'
+
     // Date and time are separate columns, as the header says
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
@@ -27,6 +30,7 @@ object CsvExporter {
     fun exportWorkoutsToCsv(workouts: List<Workout>, context: Context): String {
         val builder = StringBuilder()
 
+        builder.append(UTF8_BOM)
         builder.append(context.getString(R.string.csv_header))
 
         // Данные тренировок
@@ -83,6 +87,7 @@ object CsvExporter {
     ): String {
         val builder = StringBuilder()
         
+        builder.append(UTF8_BOM)
         builder.append(context.getString(R.string.csv_statistics_header))
         builder.append("${context.getString(R.string.csv_total_workouts)},$totalWorkouts\n")
         builder.append("${context.getString(R.string.csv_total_distance)},${String.format(Locale.US, "%.2f", totalDistance)}\n")
