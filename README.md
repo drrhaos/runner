@@ -489,7 +489,8 @@ Quick start:
 
 Runner speaks **English**, **Russian** and **Simplified Chinese** so far, and we would love it to
 speak yours. Translating needs no Android knowledge: it is one text file of app strings. Partial
-translations are welcome — anything not yet translated shows in English.
+translations are welcome — anything not yet translated shows in English. We accept translations only
+from native speakers who confirm they did the work themselves; AI-generated text is not accepted.
 
 See [Translating Runner](CONTRIBUTING.md#translating-runner) and the
 [translation issue](https://github.com/drrhaos/runner/issues?q=is%3Aissue+is%3Aopen+label%3Atranslation).
